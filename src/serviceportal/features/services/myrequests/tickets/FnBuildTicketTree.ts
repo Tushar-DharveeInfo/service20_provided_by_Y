@@ -45,11 +45,11 @@ function FnBuildTicketTree(
     if (filteredTickets.length === 0) {
 
         const rootKey = filter.byMfg
-            ? "root##by-mfg"
+            ? "root##tickets"
             : "root##by-requested-date";
 
         const rootLabel = filter.byMfg
-            ? "By Mfg"
+            ? "Tickets"
             : "By Requested Date";
 
         const rootNode = createNode({
@@ -57,11 +57,32 @@ function FnBuildTicketTree(
             name: rootLabel,
             nodeType: "Root",
             parentEntID: null,
-            isLeaf: true,
+            isLeaf: false,
             description: rootLabel
         });
 
-        rootNode.children = [];
+        const supportNode = createNode({
+            key: `${rootKey}##support-tickets`,
+            name: "Support tickets",
+            nodeType: "Category",
+            parentEntID: rootKey,
+            isLeaf: true,
+            description: "Support tickets"
+        });
+
+        const mfgGroupNode = createNode({
+            key: `${rootKey}##mfg-group`,
+            name: "Mfg",
+            nodeType: "MfgGroup",
+            parentEntID: rootKey,
+            isLeaf: true,
+            description: "Mfg"
+        });
+
+        rootNode.children = [
+            finalizeNode(supportNode, context),
+            finalizeNode(mfgGroupNode, context)
+        ];
 
         return [
             finalizeNode(
@@ -72,11 +93,11 @@ function FnBuildTicketTree(
     }
 
     const rootKey = filter.byMfg
-        ? "root##by-mfg"
+        ? "root##tickets"
         : "root##by-requested-date";
 
     const rootLabel = filter.byMfg
-        ? "By Mfg"
+        ? "Tickets"
         : "By Requested Date";
 
     let children: ITreeNode[];
@@ -128,87 +149,80 @@ function buildMfgTreeOptimized(
     context: NodeContext
 ): ITreeNode[] {
 
-    /*
-     * Sort ONLY ONCE.
-     *
-     * The previous implementation sorted each Mfg group
-     * independently.
-     *
-     * Since we group after sorting, every Mfg group retains
-     * the required ProdNo ordering.
-     */
     const sortedTickets = [...tickets].sort(
         compareProdNo
     );
 
-    /*
-     * Group in one pass.
-     *
-     * Map insertion order is preserved.
-     */
-    const mfgMap =
-        new Map<string, ITicketDoc[]>();
+    const mfgMap = new Map<string, ITicketDoc[]>();
+    const supportTickets: ITicketDoc[] = [];
 
     for (const ticket of sortedTickets) {
-
-        const mfg =
-            (ticket.mfg && ticket.mfg.trim()) ? ticket.mfg.trim() : "Support tickets";
-
-        let group =
-            mfgMap.get(mfg);
-
-        if (group) {
-
-            group.push(ticket);
-
+        const rawMfg = ticket.mfg && ticket.mfg.trim();
+        if (rawMfg && rawMfg.toLowerCase() !== "support tickets") {
+            let group = mfgMap.get(rawMfg);
+            if (group) {
+                group.push(ticket);
+            } else {
+                mfgMap.set(rawMfg, [ticket]);
+            }
         } else {
-
-            mfgMap.set(
-                mfg,
-                [ticket]
-            );
+            supportTickets.push(ticket);
         }
     }
 
-    /*
-     * Manufacturer sorting.
-     *
-     * This is normally much smaller than ticket sorting.
-     */
-    const manufacturers =
-        Array.from(
-            mfgMap.keys()
-        ).sort(
-            compareString
+    // 1. Sub Node 1: Support tickets
+    const supportTicketsKey = `${rootKey}##support-tickets`;
+    const supportTicketsChildren = supportTickets.map((ticket, index) =>
+        createTicketNode(
+            ticket,
+            supportTicketsKey,
+            `prod##support##${ticket.prodno || ticket.ticketid || index}##${ticket.ticketid || index}`,
+            context
+        )
+    );
+
+    const supportTicketsNode = createNode({
+        key: supportTicketsKey,
+        name: "Support tickets",
+        nodeType: "Category",
+        parentEntID: rootKey,
+        isLeaf: supportTicketsChildren.length === 0,
+        description: "Support tickets"
+    });
+    supportTicketsNode.children = supportTicketsChildren;
+    const finalizedSupportNode = finalizeNode(supportTicketsNode, context);
+
+    // 2. Sub Node 2: Mfg -> Manufacturers -> Tickets
+    const mfgGroupKey = `${rootKey}##mfg-group`;
+    const manufacturers = Array.from(mfgMap.keys()).sort(compareString);
+
+    const mfgChildren: ITreeNode[] = new Array(manufacturers.length);
+
+    for (let i = 0; i < manufacturers.length; i++) {
+        const mfg = manufacturers[i];
+        const mfgTickets = mfgMap.get(mfg)!;
+        mfgChildren[i] = createMfgNodeOptimized(
+            mfg,
+            mfgTickets,
+            `mfg##${mfg}`,
+            mfgGroupKey,
+            `prod##${mfg}##`,
+            context
         );
-
-    const children: ITreeNode[] =
-        new Array(manufacturers.length);
-
-    for (
-        let i = 0;
-        i < manufacturers.length;
-        i++
-    ) {
-
-        const mfg =
-            manufacturers[i];
-
-        const mfgTickets =
-            mfgMap.get(mfg)!;
-
-        children[i] =
-            createMfgNodeOptimized(
-                mfg,
-                mfgTickets,
-                `mfg##${mfg}`,
-                rootKey,
-                `prod##${mfg}##`,
-                context
-            );
     }
 
-    return children;
+    const mfgGroupNode = createNode({
+        key: mfgGroupKey,
+        name: "Mfg",
+        nodeType: "MfgGroup",
+        parentEntID: rootKey,
+        isLeaf: mfgChildren.length === 0,
+        description: "Mfg"
+    });
+    mfgGroupNode.children = mfgChildren;
+    const finalizedMfgGroupNode = finalizeNode(mfgGroupNode, context);
+
+    return [finalizedSupportNode, finalizedMfgGroupNode];
 }
 
 
@@ -222,189 +236,115 @@ function buildDateTreeOptimized(
     context: NodeContext
 ): ITreeNode[] {
 
-    /*
-     * Date -> Manufacturer -> Tickets
-     *
-     * Everything is created in ONE grouping pass.
-     */
-    const dateMap =
-        new Map<number, DateGroup>();
-
-    for (const ticket of tickets) {
-
-        const dateKey =
-            daySortKey(
-                ticket.daterequested
-            );
-
-        let dateGroup =
-            dateMap.get(dateKey);
-
-        if (!dateGroup) {
-
-            dateGroup = {
-                dateValue:
-                    ticket.daterequested,
-
-                manufacturers:
-                    new Map<
-                        string,
-                        ITicketDoc[]
-                    >()
-            };
-
-            dateMap.set(
-                dateKey,
-                dateGroup
-            );
-        }
-
-        const mfg =
-            (ticket.mfg && ticket.mfg.trim()) ? ticket.mfg.trim() : "Support tickets";
-
-        let mfgTickets =
-            dateGroup.manufacturers.get(mfg);
-
-        if (mfgTickets) {
-
-            mfgTickets.push(
-                ticket
-            );
-
-        } else {
-
-            dateGroup.manufacturers.set(
-                mfg,
-                [ticket]
-            );
-        }
-    }
-
-    /*
-     * Sort dates descending.
-     */
-    const dateEntries =
-        Array.from(
-            dateMap.entries()
-        );
-
-    dateEntries.sort(
-        compareDateDescending
+    const sortedTickets = [...tickets].sort(
+        compareProdNo
     );
 
-    const children: ITreeNode[] =
-        new Array(dateEntries.length);
+    const dateMap = new Map<number, DateGroup>();
+    const supportTickets: ITicketDoc[] = [];
 
-    for (
-        let dateIndex = 0;
-        dateIndex < dateEntries.length;
-        dateIndex++
-    ) {
-
-        const [
-            sortKey,
-            dateGroup
-        ] = dateEntries[dateIndex];
-
-        const dateLabel =
-            formatDateRequested(
-                dateGroup.dateValue
-            );
-
-        const dateNode =
-            createNode({
-                key:
-                    `date##${sortKey}`,
-
-                name:
-                    dateLabel,
-
-                nodeType:
-                    "date",
-
-                parentEntID:
-                    rootKey,
-
-                isLeaf:
-                    false,
-
-                description:
-                    `Requested ${dateLabel}`
-            });
-
-        /*
-         * Preserve your existing date node behavior.
-         */
-        dateNode.title =
-            dateLabel;
-
-        dateNode.TableLabel =
-            dateLabel;
-
-        /*
-         * Sort manufacturers.
-         */
-        const manufacturers =
-            Array.from(
-                dateGroup
-                    .manufacturers
-                    .keys()
-            ).sort(
-                compareString
-            );
-
-        const mfgChildren =
-            new Array<ITreeNode>(
-                manufacturers.length
-            );
-
-        for (
-            let mfgIndex = 0;
-            mfgIndex < manufacturers.length;
-            mfgIndex++
-        ) {
-
-            const mfg =
-                manufacturers[mfgIndex];
-
-            const mfgTickets =
-                dateGroup
-                    .manufacturers
-                    .get(mfg)!;
-
-            /*
-             * IMPORTANT:
-             *
-             * Tickets inside each group aren't sorted yet.
-             *
-             * Sort here once for this particular group.
-             */
-            mfgTickets.sort(
-                compareProdNo
-            );
-
-            mfgChildren[mfgIndex] =
-                createMfgNodeOptimized(
-                    mfg,
-                    mfgTickets,
-                    `date##${sortKey}##mfg##${mfg}`,
-                    dateNode.key,
-                    `prod##${sortKey}##${mfg}##`,
-                    context
-                );
+    for (const ticket of sortedTickets) {
+        const rawMfg = ticket.mfg && ticket.mfg.trim();
+        if (rawMfg && rawMfg.toLowerCase() !== "support tickets") {
+            const dateKey = daySortKey(ticket.daterequested);
+            let dateGroup = dateMap.get(dateKey);
+            if (!dateGroup) {
+                dateGroup = {
+                    dateValue: ticket.daterequested,
+                    manufacturers: new Map<string, ITicketDoc[]>()
+                };
+                dateMap.set(dateKey, dateGroup);
+            }
+            let mfgTickets = dateGroup.manufacturers.get(rawMfg);
+            if (mfgTickets) {
+                mfgTickets.push(ticket);
+            } else {
+                dateGroup.manufacturers.set(rawMfg, [ticket]);
+            }
+        } else {
+            supportTickets.push(ticket);
         }
-
-        dateNode.children =
-            mfgChildren;
-
-        children[dateIndex] =
-            finalizeNode(
-                dateNode,
-                context
-            );
     }
 
-    return children;
+    // 1. Sub Node 1: Support tickets
+    const supportTicketsKey = `${rootKey}##support-tickets`;
+    const supportTicketsChildren = supportTickets.map((ticket, index) =>
+        createTicketNode(
+            ticket,
+            supportTicketsKey,
+            `prod##support##${ticket.prodno || ticket.ticketid || index}##${ticket.ticketid || index}`,
+            context
+        )
+    );
+
+    const supportTicketsNode = createNode({
+        key: supportTicketsKey,
+        name: "Support tickets",
+        nodeType: "Category",
+        parentEntID: rootKey,
+        isLeaf: supportTicketsChildren.length === 0,
+        description: "Support tickets"
+    });
+    supportTicketsNode.children = supportTicketsChildren;
+    const finalizedSupportNode = finalizeNode(supportTicketsNode, context);
+
+    // 2. Sub Node 2: Mfg -> Date -> Manufacturer -> Tickets
+    const mfgGroupKey = `${rootKey}##mfg-group`;
+
+    const dateEntries = Array.from(dateMap.entries()).sort(compareDateDescending);
+    const dateChildren: ITreeNode[] = new Array(dateEntries.length);
+
+    for (let dateIndex = 0; dateIndex < dateEntries.length; dateIndex++) {
+        const [sortKey, dateGroup] = dateEntries[dateIndex];
+        const dateLabel = formatDateRequested(dateGroup.dateValue);
+        const dateNodeKey = `${mfgGroupKey}##date##${sortKey}`;
+
+        const dateNode = createNode({
+            key: dateNodeKey,
+            name: dateLabel,
+            nodeType: "date",
+            parentEntID: mfgGroupKey,
+            isLeaf: false,
+            description: `Requested ${dateLabel}`
+        });
+
+        dateNode.title = dateLabel;
+        dateNode.TableLabel = dateLabel;
+
+        const manufacturers = Array.from(dateGroup.manufacturers.keys()).sort(compareString);
+        const mfgChildren = new Array<ITreeNode>(manufacturers.length);
+
+        for (let mfgIndex = 0; mfgIndex < manufacturers.length; mfgIndex++) {
+            const mfg = manufacturers[mfgIndex];
+            const mfgTickets = dateGroup.manufacturers.get(mfg)!;
+            mfgTickets.sort(compareProdNo);
+
+            mfgChildren[mfgIndex] = createMfgNodeOptimized(
+                mfg,
+                mfgTickets,
+                `${dateNodeKey}##mfg##${mfg}`,
+                dateNode.key,
+                `prod##${sortKey}##${mfg}##`,
+                context
+            );
+        }
+
+        dateNode.children = mfgChildren;
+        dateChildren[dateIndex] = finalizeNode(dateNode, context);
+    }
+
+    const mfgGroupNode = createNode({
+        key: mfgGroupKey,
+        name: "Mfg",
+        nodeType: "MfgGroup",
+        parentEntID: rootKey,
+        isLeaf: dateChildren.length === 0,
+        description: "Mfg"
+    });
+    mfgGroupNode.children = dateChildren;
+    const finalizedMfgGroupNode = finalizeNode(mfgGroupNode, context);
+
+    return [finalizedSupportNode, finalizedMfgGroupNode];
 }
 
 
@@ -823,18 +763,21 @@ function daySortKey(
 export function findFirstTicketLeaf(
     nodes: ITreeNode[]
 ): ITreeNode | null {
-
     if (!nodes?.length) {
         return null;
     }
 
-    let current = nodes[0];
-
-    while (current.children?.length) {
-        current = current.children[0];
+    for (const node of nodes) {
+        if (node.ticket || node.NodeType === "ProdNo") {
+            return node;
+        }
+        if (node.children?.length) {
+            const found = findFirstTicketLeaf(node.children);
+            if (found) return found;
+        }
     }
 
-    return current;
+    return null;
 }
 
 

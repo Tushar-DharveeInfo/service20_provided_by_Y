@@ -11,7 +11,7 @@ import { createCardKeyboardHandler, isCardKeyboardInteractiveTarget } from './Ca
 import './CardLayout.css';
 import { IMenuItem } from "../../../../shared/allinterface/menu/IMainMenu";
 import { ActionImage } from "../../../../shared/basic/actionimage/ActionImage";
-import { Delete24x24 } from "@n20a/libicon";
+import { Cross } from "@n20a/libicon";
 import { FnGetCssVariable } from "../../../../shared/allcommon/FnGetCssVariable";
 
 
@@ -290,19 +290,20 @@ const CardLayout = (props: ICardLayout) => {
                 image={{
                     uniqueName: `${props.uniqueName}-delete-icon`,
                     source: (
-                        <Delete24x24
-                            size={FnGetCssVariable('--image-size-2')}
+                        <Cross
+                            size={18}
                             fill="none"
-                            strokeWidth={1}
+                            stroke="red"
+                            strokeWidth={1.5}
                         />
                     ),
                     type: "svg",
-                    w: "var(--image-size-2)",
-                    h: "var(--image-size-2)",
+                    w: "18px",
+                    h: "18px",
                     tooltip: "Click to Delete"
                 }}
-                w="var(--node_height)"
-                h="var(--node_height)"
+                w="24px"
+                h="24px"
                 uniqueName={`${props.uniqueName}-delete`}
                 actionCode="delete"
                 allowEventPropagation={true}
@@ -323,10 +324,10 @@ const CardLayout = (props: ICardLayout) => {
             key={`${props.uniqueName}-detail-row-${rowIndex}`}
             className={getDetailRowClassName(row)}
         >
-            {rowIndex === 0 && !headerFields.length && deleteButton}
             {row.map((field, fieldIndex) =>
                 renderDetailField(field, rowIndex, fieldIndex)
             )}
+            {rowIndex === 0 && !headerFields.length && deleteButton}
         </div>
     );
 
@@ -354,11 +355,13 @@ const CardLayout = (props: ICardLayout) => {
             return (
                 <div className={getHeaderRowClassName(headerFields.length)}>
                     <div className="nz-cardlayout-header-start">
-                        {deleteButton}
                         {checkbox}
                         {renderHeaderField(primaryHeader, 0)}
                     </div>
-                    {renderHeaderField(secondaryHeader, 1)}
+                    <div className="nz-cardlayout-header-end" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+                        {renderHeaderField(secondaryHeader, 1)}
+                        {deleteButton}
+                    </div>
                 </div>
             );
         }
@@ -366,18 +369,20 @@ const CardLayout = (props: ICardLayout) => {
         if (headerFields.length > 2) {
             return (
                 <div className={getHeaderRowClassName(headerFields.length)}>
-                    {deleteButton}
                     {checkbox}
                     {headerFields.map((field, index) => renderHeaderField(field, index))}
+                    {deleteButton}
                 </div>
             );
         }
 
         return (
-            <div className={getHeaderRowClassName(headerFields.length)}>
+            <div className={getHeaderRowClassName(headerFields.length)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="nz-cardlayout-header-start">
+                    {checkbox}
+                    {renderHeaderField(headerFields[0], 0)}
+                </div>
                 {deleteButton}
-                {checkbox}
-                {renderHeaderField(headerFields[0], 0)}
             </div>
         );
     };

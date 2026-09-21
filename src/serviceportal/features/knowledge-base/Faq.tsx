@@ -3,14 +3,18 @@ import ErrorBoundary from '../../shared/errorboundary/ErrorBoundary.tsx'
 import { RenderPdf } from '../../shared/help/RenderPdf.tsx';
 
 const Faq = () => {
-
   return (
-    <div>
-      FAQ Page
+    <div className="nz-wh-100 nz-d-flex-column">
       <ErrorBoundary>
-        <RenderPdf bucketName="n20-bucket-01" baseFolder="sm" fileName="/help/help-faq-service.pdf" />
+        <RenderPdf
+          uniqueName="faq-page"
+          headerText="[Knowledgebase] Frequently Asked Questions"
+          bucketName="n20-bucket-01"
+          baseFolder="sm"
+          fileName="/help/help-faq-service.pdf"
+          downloadFileName="help-faq-service.pdf"
+        />
       </ErrorBoundary>
-
     </div>
   );
 };

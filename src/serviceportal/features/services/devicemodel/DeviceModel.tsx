@@ -1260,7 +1260,9 @@ const DeviceModel = (props: IDeviceModel) => {
 										propertyData={propertyTabData}
 										views={views}
 										selectedRadio={selectedRadio}
-										selectedTabName={selectedTabViewName === "F" || selectedTabViewName === "Front" ? 'Front' : "Rear"} featureId={''} />
+										selectedTabName={selectedTabViewName === "F" || selectedTabViewName === "Front" ? 'Front' : "Rear"}
+										featureId={props.featureId}
+									/>
 
 								}
 							</div>

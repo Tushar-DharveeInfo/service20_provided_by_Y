@@ -158,6 +158,14 @@ const TicketDetailPane = (ticketDetailPaneProps: ITicketDetailPane) => {
 
     const formId = ticket.ticketid || ticket.prodno || 'ticket';
 
+    const ticketId = ticket.ticketid || 'Ticket';
+    const prodNo = (ticket.prodno && ticket.prodno.trim()) ? ticket.prodno.trim() : '';
+    const mfg = (ticket.mfg && ticket.mfg.trim()) ? ticket.mfg.trim() : '';
+
+    const headerTitle = prodNo
+        ? `${ticketId} -> ${prodNo}${mfg ? ` of ${mfg}` : ''}`
+        : ticketId;
+
     return (
         <div className="nz-wh-100" style={{ overflow: 'auto' }}>
             <SettingsLibForm
@@ -167,7 +175,7 @@ const TicketDetailPane = (ticketDetailPaneProps: ITicketDetailPane) => {
                 profileString={profileString}
                 allowShowHeader={true}
                 allowShowSectionHeader={true}
-                headerText={`${ticket.ticketid || 'Ticket'} -> ${ticket.prodno || 'No Product Number'}`}
+                headerText={headerTitle}
                 isDisableForm={isLocked}
                 isAutoSave={false}
                 id={formId}

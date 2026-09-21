@@ -1,4 +1,5 @@
 
+import { ServicesEnums, DownloadEnums, BuyEnums } from '../../../constants/Feature';
 import { Fragment, useEffect, useState } from 'react'
 import { handleContainerKeyDown } from '../../../shared/allcommon/basic/FnHandleContainerKeyDown'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
@@ -73,6 +74,38 @@ const formatTableLabel = (label?: string): string => {
         return '';
     }
     return label.replace(/^PG_/, '').replace(/_/g, '');
+};
+
+const isStencilsFeature = (featureId?: string, uniqueName?: string): boolean => {
+    const fid = String(featureId ?? '').trim();
+    const uname = String(uniqueName ?? '').toLowerCase();
+    return (
+        fid === ServicesEnums.RequestVisioStencils || // "156"
+        fid === DownloadEnums.DownloadVisioStencils || // "202"
+        fid === BuyEnums.VisioStencils || // "132"
+        fid === '284' ||
+        uname.includes('visio-stencil') ||
+        uname.includes('stencil') ||
+        uname.includes('request-visio')
+    );
+};
+
+const isPowerOrTemperatureGroup = (group: IPropertyGroup): boolean => {
+    const rawLabel = (group.TableLabel || '').toLowerCase();
+    const rawName = (group.TableName || '').toLowerCase();
+    const formatted = formatTableLabel(group.TableLabel).toLowerCase();
+
+    return (
+        rawLabel.includes('power') ||
+        rawName.includes('power') ||
+        formatted.includes('power') ||
+        rawLabel.includes('temp') ||
+        rawName.includes('temp') ||
+        formatted.includes('temp') ||
+        rawLabel.includes('thermal') ||
+        rawName.includes('thermal') ||
+        formatted.includes('thermal')
+    );
 };
 
 /* Maps one raw property field to a grid row. */
@@ -227,16 +260,21 @@ const PropertyTab = (props: IPropertyTab) => {
         };
     }, [propertyData]);
 
+    const isStencils = isStencilsFeature(props.featureId, props.uniqueName);
+    const displayData = isStencils
+        ? formattedData.filter((item) => !isPowerOrTemperatureGroup(item))
+        : formattedData;
+
     const propertyGrids = (
         <div className='nz-property-grid-div'>
-            {formattedData.length > 0 && formattedData.map((item, index) => (
+            {displayData.length > 0 && displayData.map((item, index) => (
                 <Fragment key={`property${index}`}>
                     {item.TableLabel && (
                         <Fragment key={index}>
                             <div className="nz-sub-header">
                                 {formatTableLabel(item.TableLabel)}
                             </div>
-                            <div className={Object.keys(formattedData).length === 1 ? 'nz-OnetoOne-Grid nz-hw-prop-table' : 'nz-OnetoOne-Grid nz-hw-prop-table-multi'}>
+                            <div className={displayData.length === 1 ? 'nz-OnetoOne-Grid nz-hw-prop-table' : 'nz-OnetoOne-Grid nz-hw-prop-table-multi'}>
                                 <BasicGrid
                                     instanceName='property_view_tables'
                                     featureId={props.featureId}

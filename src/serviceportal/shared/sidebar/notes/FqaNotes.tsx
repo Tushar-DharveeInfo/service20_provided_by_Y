@@ -77,22 +77,7 @@ const FqaNotes = (props: IFqaNotes) => {
 	const sessionContext = useSessionContext();
 	const mainAppContext = useMainAppContext();
 
-	const isHideAVNotes = useMemo(() => {
-		const avNotesRecord = mainAppContext?.apRecords?.find(
-			(item) =>
-				item?.Name?.toLowerCase() === "avnotes" ||
-				item?._AP?.toLowerCase() === "avnotes"
-		);
-		if (!avNotesRecord) return false;
-		const value =
-			avNotesRecord.Value !== undefined &&
-				avNotesRecord.Value !== null &&
-				avNotesRecord.Value !== ""
-				? avNotesRecord.Value
-				: avNotesRecord.DefaultAPValue;
-		const strValue = String(value ?? "").trim().toLowerCase();
-		return strValue === "1" || strValue === "true";
-	}, [mainAppContext?.apRecords]);
+	const isHideAVNotes = false
 
 
 	const deleteImage: IImage = {

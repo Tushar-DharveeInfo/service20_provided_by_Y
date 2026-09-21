@@ -104,13 +104,73 @@ body {
   background-color: var(--scrollbar-thumb-hover);
 }
 
-.nz-save-yellow-background {
-  background-color: #FFFF99;
-  border-radius: 50%;
-  transition: background-color 0.2s ease;
+@keyframes nzSaveExpandRipple {
+  0% {
+    transform: scale(0.6);
+    box-shadow: 0 0 0 0px rgba(255, 215, 0, 0.9);
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scale(1.6);
+    box-shadow: 0 0 0 12px rgba(255, 215, 0, 0);
+    opacity: 0;
+  }
 }
 
-.nz-save-yellow-background .nz-action-image-container:hover {
+@keyframes nzSaveCenterPulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0px rgba(255, 215, 0, 0.8);
+  }
+
+  50% {
+    transform: scale(1.15);
+    box-shadow: 0 0 10px 4px rgba(255, 215, 0, 0.6);
+  }
+
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0px rgba(255, 215, 0, 0);
+  }
+}
+
+.nz-save-yellow-background,
+.nz-form-header-action-save,
+.nz-save-btn,
+.nz-btn-save,
+[data-action="save"] {
+  position: relative;
+  overflow: visible;
+  background-color: #FFFF99;
+  border-radius: 50%;
+  /* transition: background-color 0.2s ease;
+  animation: nzSaveCenterPulse 1.2s infinite ease-in-out !important; */
+}
+
+.nz-save-yellow-background::after,
+.nz-form-header-action-save::after,
+.nz-save-btn::after,
+.nz-btn-save::after,
+[data-action="save"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  border: 2px solid #FFD700;
+  animation: nzSaveExpandRipple 1.2s infinite ease-out !important;
+  pointer-events: none;
+}
+
+.nz-save-yellow-background .nz-action-image-container:hover,
+.nz-form-header-action-save .nz-action-image-container:hover {
   transform: scale(0.92);
   background-color: #FFFF99;
 }

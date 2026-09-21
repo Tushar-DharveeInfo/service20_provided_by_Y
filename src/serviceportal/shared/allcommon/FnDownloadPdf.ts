@@ -2,7 +2,7 @@
 const resolvePdfFetchUrl = (pdfUrl: string): string => {
     const trimmedUrl = pdfUrl.trim();
 
-    if (/^(https?:)?\/\//i.test(trimmedUrl)) {
+    if (/^(https?:|blob:)?\/\//i.test(trimmedUrl) || trimmedUrl.startsWith('blob:')) {
         return trimmedUrl;
     }
 

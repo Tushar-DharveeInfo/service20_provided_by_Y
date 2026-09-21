@@ -12,6 +12,7 @@ import { useBusinessTickets } from '@n20a/libfsdb';
 import type { ITicketDoc } from '@n20a/libfsdb';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
+import { useServiceDataContext } from '../../../shared/context/hooks/ServiceDataHooks';
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer';
 export interface IRequestShapeFormData {
     searchText: string;
@@ -140,6 +141,7 @@ const RequestDeviceModelsContainer = (props: IRequestShape) => {
 
     const mainAppContext = useMainAppContext();
     const statusBarContext = useStatusBarContext();
+    const serviceDataContext = useServiceDataContext();
     const { authSession, createActivityLog } = mainAppContext;
     const bid = String(authSession?.bid || '0').trim();
     const cid = String(authSession?.cid ?? '').trim();
@@ -225,6 +227,12 @@ const RequestDeviceModelsContainer = (props: IRequestShape) => {
                     await createActivityLogRef.current?.(`${cid || noteby} of ${bid} created ticket ${ticketid} successfully.`);
                 } catch (logErr) {
                     console.error('RequestDeviceModels: createActivityLog failed', logErr);
+                }
+
+                try {
+                    await serviceDataContext?.reloadTickets?.();
+                } catch (reloadErr) {
+                    console.error('RequestDeviceModels: reloadTickets failed', reloadErr);
                 }
 
                 setRequestFormData(prev => ({

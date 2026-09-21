@@ -116,9 +116,37 @@ const normalizeSub = (sub: Record<string, any>): ISubDoc => {
     };
 };
 
+const getStatusStyle = (statusStr: string, isExpired: boolean): { text: string; color: string } => {
+    const raw = (statusStr || '').trim().toLowerCase();
+    if (raw === 'expired' || (isExpired && !raw)) {
+        return { text: 'Expired', color: 'red' };
+    }
+    if (raw === 'block' || raw === 'blocked') {
+        return { text: 'Block', color: 'black' };
+    }
+    if (raw === 'active' || (!raw && !isExpired)) {
+        return { text: 'Active', color: 'green' };
+    }
+    const formatted = statusStr ? statusStr.charAt(0).toUpperCase() + statusStr.slice(1).toLowerCase() : 'Active';
+    const lower = formatted.toLowerCase();
+    if (lower.includes('expir')) {
+        return { text: formatted, color: 'red' };
+    }
+    if (lower.includes('block')) {
+        return { text: formatted, color: 'black' };
+    }
+    if (lower.includes('activ')) {
+        return { text: formatted, color: 'green' };
+    }
+    return { text: formatted, color: 'green' };
+};
+
 /* Card fields configured to render:
  * Top Header row (space-between):
- *   Left:  Active Product: <ProductName>
+ *   Left:  Subscription: <subsid>
+ *   Right: Red Delete Icon
+ * Middle Detail row (space-between):
+ *   Left:  <Status (Green/Red/Black)> Product: <ProductName>
  *   Right: Start Date: <StartDate>   End Date: <EndDate>
  * Bottom Detail row (space-between):
  *   Left:  Order ID: <OrderID>
@@ -126,22 +154,28 @@ const normalizeSub = (sub: Record<string, any>): ISubDoc => {
  */
 const getLicenseFields = (sub: ISubDoc): ICardLayoutField[] => {
     const isExpired = isSubscriptionExpired(sub.enddate);
-    const statusText = sub.status
-        ? (sub.status.charAt(0).toUpperCase() + sub.status.slice(1).toLowerCase())
-        : (isExpired ? 'Expired' : 'Active');
+    const { text: statusText, color: statusColor } = getStatusStyle(sub.status || '', isExpired);
 
-    const productTitle = `${statusText} Product: ${sub.product || 'NetZoom'}`;
+    const productTitleContent = (
+        <span style={{ fontSize: '11px', color: 'var(--textprimary, #333333)' }}>
+            <span style={{ color: statusColor, fontWeight: '600' }}>{statusText}</span>
+            {' Product: '}
+            <span>{sub.product || 'NetZoom'}</span>
+        </span>
+    );
+
     const datesStr = `Start Date: ${formatSubDate(sub.startdate) || 'N/A'}   End Date: ${formatSubDate(sub.enddate) || 'N/A'}`;
 
     return [
-        // Header slots (Header: 1 and Header: 2 trigger CardLayout's built-in header-row--space-between)
         {
             Name: "",
             Value: `Subscription: ${sub.subsid}`,
+            Header: 1,
         },
         {
             Name: "",
-            Value: productTitle,
+            Value: `${statusText} Product: ${sub.product || 'NetZoom'}`,
+            ValueContent: productTitleContent,
             Group: "header-info-row",
             Row: "space-between",
         },
@@ -151,7 +185,6 @@ const getLicenseFields = (sub: ISubDoc): ICardLayoutField[] => {
             Group: "header-info-row",
             Row: "space-between",
         },
-        // Detail row with Row: 'space-between'
         {
             Name: "Order ID",
             Value: sub.orderid || sub.subsid || 'N/A',

@@ -304,6 +304,7 @@ const RequestVisioStencilsContainer = (props: IRequest) => {
 
     const mainAppContext = useMainAppContext();
     const statusBarContext = useStatusBarContext();
+    const serviceDataContext = useServiceDataContext();
     const { authSession, createActivityLog } = mainAppContext;
     const bid = String(authSession?.bid || '0').trim();
     const cid = String(authSession?.cid ?? '').trim();
@@ -363,6 +364,12 @@ const RequestVisioStencilsContainer = (props: IRequest) => {
                     await createActivityLogRef.current?.(`${cid || noteby} of ${bid} created ticket ${ticketid} successfully.`);
                 } catch (logErr) {
                     console.error('RequestVisioStencils: createActivityLog failed', logErr);
+                }
+
+                try {
+                    await serviceDataContext?.reloadTickets?.();
+                } catch (reloadErr) {
+                    console.error('RequestVisioStencils: reloadTickets failed', reloadErr);
                 }
 
                 setFormData({

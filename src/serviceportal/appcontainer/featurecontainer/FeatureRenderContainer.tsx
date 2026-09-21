@@ -22,7 +22,7 @@ const FeaturePendingInfo = () => <p>Y will provide information.</p>
 
 // const Eula = lazy(() => import('../../features/buy/eula/Eula.tsx'))
 const MyProfile = lazy(() => import('../../features/profile/myprofile/MyProfile.tsx'))
-const MyActivities = lazy(() => import('../../features/profile/myactivities/MyActivities.tsx'))
+const MyActivities = lazy(() => import('../../features/profile/myactivities/MyActivities'))
 const MySubscriptions = lazy(() => import('../../features/profile/mysubscriptions/MySubscriptions.tsx'))
 
 // const NetZoom = lazy(() => import('../../features/buy/netzoom/NetZoom.tsx'))

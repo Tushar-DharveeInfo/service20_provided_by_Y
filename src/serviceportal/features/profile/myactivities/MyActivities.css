@@ -69,3 +69,15 @@
 .nz-activities-grid .ag-body-vertical-scroll {
     display: block !important;
 }
+
+.nz-filter-activity {
+    display: flex;
+    position: absolute;
+    z-index: 99;
+    left: 30px;
+    top: 3px
+}
+
+.nz-my-activities-container .nz-grid-container-div .nz-copy-to-clipboard-only {
+    left: 5px !important
+}

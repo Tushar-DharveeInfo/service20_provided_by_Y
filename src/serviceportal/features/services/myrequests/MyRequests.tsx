@@ -288,6 +288,7 @@ const MyRequests = (myRequestsProps: IMyRequestsContainer) => {
         info: ISelectedNodeInfo,
         expandedNodeKeys?: Key[]
     ) => {
+        if (!info.selected) return;
         setDefaultSelectedKeys(selectedKeys)
         setDefaultSelectedNodeInfo(info)
 

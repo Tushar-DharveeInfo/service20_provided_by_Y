@@ -88,13 +88,10 @@ const buildSupportControls = (status?: string | null): IControl[] => {
     const allowEditNotes = !isClosed;
 
     return [
-        createSupportControl('UserName', 'User Name', 1, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('LastUpdated', 'Date / Time', 2, DisplayControlEnums.TextControl, 'Request Details', false),
+        createSupportControl('UserName', 'Ticket', 1, DisplayControlEnums.TextControl, 'Request Details', false),
+        createSupportControl('LastUpdated', 'Last Updated', 2, DisplayControlEnums.TextControl, 'Request Details', false),
         createSupportControl('Status', 'Status', 3, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('NotesType', 'Note Type', 4, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('EntityName', 'Entity Name', 5, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('NodeType', 'Node Type', 6, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('NotesMAX', 'Notes / Description', 7, DisplayControlEnums.TextareaControl, 'Request Details', allowEditNotes),
+        createSupportControl('NotesMAX', 'Notes / Description', 4, DisplayControlEnums.TextareaControl, 'Request Details', allowEditNotes),
     ];
 };
 
@@ -338,7 +335,16 @@ const RequestSupportForm = ({
 
     const noteId = activeItem.id || `${activeItem.LastUpdated}-${activeItem.UserName}`;
     const statusSuffix = activeItem.Status ? ` [${activeItem.Status}]` : '';
-    const headerTitle = `Details (${activeItem.UserName || 'Support Request'})${statusSuffix}`;
+
+    const ticketId = activeItem.UserName || 'Support Request';
+    const prodNo = (selectedTicket?.prodno || activeItem.FileUID || '').trim();
+    const mfg = (selectedTicket?.mfg || (activeItem.EntityName !== 'Ticket' && activeItem.EntityName !== 'ContactUs' ? activeItem.EntityName : '') || '').trim();
+
+    const titleWithProd = prodNo
+        ? `${ticketId} -> ${prodNo}${mfg ? ` of ${mfg}` : ''}`
+        : ticketId;
+
+    const headerTitle = `Details (${titleWithProd})${statusSuffix}`;
     const deleteConfirmMessage = activeItem.id
         ? `Are you sure you want to delete ticket ${activeItem.id}?`
         : 'Are you sure you want to delete this ticket?';

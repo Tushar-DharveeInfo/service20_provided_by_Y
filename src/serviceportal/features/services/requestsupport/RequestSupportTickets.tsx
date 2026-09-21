@@ -13,6 +13,7 @@ import { FnConvertDateToUtcOrUtcToDate } from '../../../appcontainer/allcommon/F
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
+import { useServiceDataContext } from '../../../shared/context/hooks/ServiceDataHooks';
 import type { IImage } from '../../../shared/allinterface/basic/IImage';
 import { useUploadRemoteFile } from '../../../shared/allcommon/UploadRemoteFileHooks';
 import { FnGetCloudFilePublicUrl } from '../../allcommon/FnGetCloudFilePublicUrl';
@@ -139,6 +140,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 }) => {
     const mainAppContext = useMainAppContext();
     const statusBarContext = useStatusBarContext();
+    const serviceDataContext = useServiceDataContext();
     const authSession = mainAppContext.authSession;
     const bid = String(authSession?.bid ?? '').trim();
     const cid = String(authSession?.cid ?? '').trim();
@@ -492,8 +494,8 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                 const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
                 setTicketList(sortedRows);
                 setOriginalTicketList(sortedRows);
-                if (sortedRows.length > 0 && onSelectTicketRef.current && !selectedTicketRef.current) {
-                    onSelectTicketRef.current(sortedRows[sortedRows.length - 1]);
+                if (sortedRows.length > 0 && !selectedTicketRef.current) {
+                    handleSelectTicketToEdit(sortedRows[sortedRows.length - 1]);
                 }
             })
             .catch((err) => console.error('RequestSupportTickets: getTickets failed', err));
@@ -502,7 +504,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         return () => {
             isCancelled = true;
         };
-    }, [bid, getTickets, resetEditor]);
+    }, [bid, getTickets, resetEditor, handleSelectTicketToEdit]);
 
     // Keep ticket list in sync with hook re-fetches
     useEffect(() => {
@@ -512,7 +514,10 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
         setTicketList(sortedRows);
         setOriginalTicketList(sortedRows);
-    }, [tickets]);
+        if (sortedRows.length > 0 && !selectedTicketRef.current) {
+            handleSelectTicketToEdit(sortedRows[sortedRows.length - 1]);
+        }
+    }, [tickets, handleSelectTicketToEdit]);
 
     // Keep ticket list in sync when a ticket is updated from the right pane form
     useEffect(() => {
@@ -682,6 +687,11 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                     } catch (logErr) {
                         console.error('RequestSupportTickets: createActivityLog failed on update', logErr);
                     }
+                    try {
+                        await serviceDataContext?.reloadTickets?.();
+                    } catch (reloadErr) {
+                        console.error('RequestSupportTickets: reloadTickets failed on update', reloadErr);
+                    }
                 } else {
                     console.error('RequestSupportTickets: updateTicket failed', result?.error);
                 }
@@ -724,10 +734,15 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
             } catch (logErr) {
                 console.error('RequestSupportTickets: createActivityLog failed on create', logErr);
             }
+            try {
+                await serviceDataContext?.reloadTickets?.();
+            } catch (reloadErr) {
+                console.error('RequestSupportTickets: reloadTickets failed on create', reloadErr);
+            }
         } else {
             console.error('RequestSupportTickets: createTicket failed', result?.error);
         }
-    }, [editingTicket, resetEditor, updateTicket, bid, cid, createTicket, uploadRemoteFile, bucketName, baseFolder, getStoragePath, deleteFiles, statusBarContext]);
+    }, [editingTicket, resetEditor, updateTicket, bid, cid, createTicket, uploadRemoteFile, bucketName, baseFolder, getStoragePath, deleteFiles, statusBarContext, serviceDataContext]);
 
     // Search filter
     const searchValueChange = (value: string) => {
@@ -808,6 +823,11 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                     } catch (logErr) {
                         console.error('RequestSupportTickets: createActivityLog failed on delete', logErr);
                     }
+                    try {
+                        await serviceDataContext?.reloadTickets?.();
+                    } catch (reloadErr) {
+                        console.error('RequestSupportTickets: reloadTickets failed on delete', reloadErr);
+                    }
                 }
             } catch (err) {
                 console.error('RequestSupportTickets: delete operation failed', err);
@@ -867,7 +887,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                                 ? editingTicket.ticketid === item.ticketid
                                 : selectedTicket
                                     ? selectedTicket.ticketid === item.ticketid
-                                    : index === ticketList.length - 1;
+                                    : false;
 
                             const displayDate = item.lastupdated || item.daterequested;
                             const formattedDate = displayDate
@@ -887,7 +907,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                                     style={{ cursor: 'pointer' }}
                                 >
                                     <div className="nz-node-list-delete">
-                                        <ActionImage
+                                        {/* <ActionImage
                                             image={deleteIcon}
                                             w="var(--node_height)"
                                             h="var(--node_height)"
@@ -898,7 +918,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                                                 e?.stopPropagation?.();
                                                 handleDeleteClick(item);
                                             }}
-                                        />
+                                        /> */}
                                         <div className="nz-note-date">
                                             <Label
                                                 uniqueName={`${uniqueName}-date-${index}`}
@@ -985,7 +1005,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                                     right: 0,
                                 }}
                             >
-                                Cancel
+                                Clear
                             </button>
                         )}
                         {noteDetails && (
