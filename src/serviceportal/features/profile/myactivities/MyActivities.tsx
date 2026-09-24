@@ -6,6 +6,7 @@ import { AgGridReact } from 'ag-grid-react'
 import type { ICellRendererParams } from 'ag-grid-community'
 import { Filter24x24 } from '@n20a/libicon'
 import { useFirestore, type IFirestoreQueryFilter } from '@n20a/libfsdb'
+import { DisplayControlEnums } from '../../../shared/alldefaultprops/basic/DefaultPropsFormContainer'
 import { Label } from '../../../shared/basic/label/Label'
 import { ActionImage } from '../../../shared/basic/actionimage/ActionImage'
 import { BasicGrid } from '../../../shared/tablegrid/BasicGrid'
@@ -24,6 +25,12 @@ interface IMyActivities {
     headerText?: string;// header text coming from the selected menu item
     allowSort?: boolean;// allow grid column sort, defaults to true
     handleShowUserMessage?: (messageText: string) => void;
+}
+
+interface IActivitiesFilter {
+    startDate?: string;
+    endDate?: string;
+    message?: string;
 }
 
 function formatActivityDate(value: unknown): string {
@@ -78,6 +85,98 @@ function parseActivityDate(value: unknown, row?: Record<string, unknown>): numbe
     return 0;
 }
 
+/**
+ * Parse a filter date string to start or end of that calendar day (local time timestamp).
+ */
+function parseFilterDateBoundary(raw: string, isEndOfDay: boolean): number | null {
+    if (!raw?.trim()) return null;
+    const str = raw.trim();
+
+    try {
+        let utcIsoString = '';
+        if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(str)) {
+            const localFormatted = FnConvertDateToUtcOrUtcToDate(str, false, false);
+            if (localFormatted) {
+                utcIsoString = FnConvertDateToUtcOrUtcToDate(localFormatted, true, true);
+            }
+        } else {
+            utcIsoString = FnConvertDateToUtcOrUtcToDate(str, true, true);
+        }
+
+        if (utcIsoString) {
+            const dateObj = new Date(utcIsoString);
+            if (!isNaN(dateObj.getTime())) {
+                const year = dateObj.getFullYear();
+                const month = dateObj.getMonth();
+                const day = dateObj.getDate();
+                return isEndOfDay
+                    ? new Date(year, month, day, 23, 59, 59, 999).getTime()
+                    : new Date(year, month, day, 0, 0, 0, 0).getTime();
+            }
+        }
+    } catch (err) {
+        console.error('Error in parseFilterDateBoundary using FnConvertDateToUtcOrUtcToDate:', err);
+    }
+
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+        return isEndOfDay
+            ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime()
+            : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
+    }
+
+    return null;
+}
+
+function extractFieldValue(data: Record<string, unknown>, fieldName: string): string {
+    if (!data || typeof data !== 'object') return '';
+
+    if (data[fieldName] !== undefined && data[fieldName] !== null && String(data[fieldName]).trim() !== '') {
+        return String(data[fieldName]);
+    }
+
+    const target = fieldName.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    for (const [key, value] of Object.entries(data)) {
+        if (value === undefined || value === null || String(value).trim() === '') continue;
+
+        const kLower = key.toLowerCase();
+        const cleanK = kLower.replace(/[^a-z0-9]/g, '');
+
+        if (cleanK === target || kLower.endsWith(`_${fieldName.toLowerCase()}`) || kLower.includes(`_${fieldName.toLowerCase()}_`) || kLower.includes(fieldName.toLowerCase())) {
+            return String(value);
+        }
+    }
+
+    return '';
+}
+
+function extractDateRangeValues(data: Record<string, unknown>): { startDate: string; endDate: string } {
+    let startDate = '';
+    let endDate = '';
+
+    for (const [key, value] of Object.entries(data)) {
+        if ((key === 'dateRange' || key.toLowerCase().includes('daterange')) && value && typeof value === 'object') {
+            const range = value as { startDate?: unknown; endDate?: unknown };
+            if (range.startDate != null && String(range.startDate).trim() !== '') {
+                startDate = String(range.startDate).trim();
+            }
+            if (range.endDate != null && String(range.endDate).trim() !== '') {
+                endDate = String(range.endDate).trim();
+            }
+        }
+    }
+
+    if (!startDate) {
+        startDate = extractFieldValue(data, 'StartDate') || extractFieldValue(data, 'startDate');
+    }
+    if (!endDate) {
+        endDate = extractFieldValue(data, 'EndDate') || extractFieldValue(data, 'endDate');
+    }
+
+    return { startDate, endDate };
+}
+
 const MyActivities = (myActivitiesProps: IMyActivities) => {
     const headerTitle = myActivitiesProps.headerText ?? "My Activities";
     const mainAppContext = useMainAppContext();
@@ -93,20 +192,14 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
 
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [isFilterIconVisible, setIsFilterIconVisible] = useState(false);
-    const [appliedFilter, setAppliedFilter] = useState<{ datecreated?: string; message?: string }>({});
+    const [appliedFilter, setAppliedFilter] = useState<IActivitiesFilter>({});
     const [popupMessage, setPopupMessage] = useState<string>('');
     const [isPopupOpen, setIsPopupOpen] = useState<boolean>(false);
 
     const hasCheckedInitialLoadRef = useRef(false);
-
-    const triggerOver500Popup = useCallback(() => {
-        const msg = "More than 500 records exist. Please use filter to refine your search.";
-        if (myActivitiesProps.handleShowUserMessage) {
-            myActivitiesProps.handleShowUserMessage(msg);
-        }
-        setPopupMessage(msg);
-        setIsPopupOpen(true);
-    }, [myActivitiesProps]);
+    const latestFilterValuesRef = useRef<Record<string, unknown>>({});
+    const queryDocumentsRef = useRef(queryDocuments);
+    queryDocumentsRef.current = queryDocuments;
 
     const fetchActivitiesData = useCallback(async () => {
         if (!bid) {
@@ -120,7 +213,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
                 ? [{ field: 'cid', op: '==', value: cid }]
                 : undefined;
 
-            const res = await queryDocuments({
+            const res = await queryDocumentsRef.current({
                 pathSegments: ['businesses', bid, 'activities'],
                 filters,
                 limit: 501,
@@ -138,25 +231,36 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         } finally {
             setLoading(false);
         }
-    }, [bid, cid, queryDocuments]);
+    }, [bid, cid]);
 
     useEffect(() => {
         void fetchActivitiesData();
     }, [fetchActivitiesData]);
 
     useEffect(() => {
-        if (!loading && activities) {
+        if (!loading && activities !== null) {
             if (!hasCheckedInitialLoadRef.current) {
                 hasCheckedInitialLoadRef.current = true;
                 if (activities.length >= 501) {
                     setIsFilterIconVisible(true);
-                    triggerOver500Popup();
+                    setPopupMessage("More than 500 records exist. Please use filter to refine your search.");
+                    setIsPopupOpen(true);
                 } else {
                     setIsFilterIconVisible(false);
                 }
             }
         }
-    }, [loading, activities, triggerOver500Popup]);
+    }, [loading, activities]);
+
+    // profileString built from appliedFilter — used to pre-populate the filter form on reopen.
+    const filterProfileString = useMemo(() => {
+        if (!appliedFilter.startDate && !appliedFilter.endDate && !appliedFilter.message) return '';
+        return JSON.stringify([{
+            StartDate: appliedFilter.startDate ?? '',
+            EndDate: appliedFilter.endDate ?? '',
+            message: appliedFilter.message ?? '',
+        }]);
+    }, [appliedFilter]);
 
     const filterFormControls = useMemo<IControl[]>(() => [
         {
@@ -167,26 +271,56 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             SubGroupEntID: '',
             SubGroupName: 'FormControl',
             SubGroupNameDesc: '',
-            _AP: 'datecreated',
+            _AP: 'StartDate',
             PropertyLabel: 'Date Created',
-            NameDesc: 'Filter by date created',
-            DefaultAPValue: '',
-            Value: appliedFilter.datecreated || null,
+            NameDesc: 'Filter activities by start date',
+            DefaultAPValue: appliedFilter.startDate ?? '',
+            Value: appliedFilter.startDate || null,
             ValueDesc: '',
             SortOrder: 1,
             MaxInstances: 0,
             InputMask: null,
             RegEx: null,
             DisplayGroupControl: 'Filter Activities',
-            DisplayControl: 'DateControl',
+            DisplayControl: DisplayControlEnums.DateControl,
             ChangeEvent: '',
             Secured: false,
             IsNZ: true,
-            EntID: 'datecreated',
-            RecID: 'datecreated',
+            EntID: 'StartDate',
+            RecID: 'StartDate',
             LastUpdated: '',
             EntityName: 'Activity',
-            Name: 'datecreated',
+            Name: 'StartDate',
+            disabled: false,
+        },
+        {
+            CanChange: 1,
+            IsRequired: 0,
+            GroupName: 'FilterDetails',
+            GroupNameDesc: 'Filter Activities',
+            SubGroupEntID: '',
+            SubGroupName: 'FormControl',
+            SubGroupNameDesc: '',
+            _AP: 'EndDate',
+            PropertyLabel: 'End Date',
+            NameDesc: 'Filter activities by end date',
+            DefaultAPValue: appliedFilter.endDate ?? '',
+            Value: appliedFilter.endDate || null,
+            ValueDesc: '',
+            SortOrder: 2,
+            MaxInstances: 0,
+            InputMask: null,
+            RegEx: null,
+            DisplayGroupControl: 'Filter Activities',
+            DisplayControl: DisplayControlEnums.DateControl,
+            ChangeEvent: '',
+            Secured: false,
+            IsNZ: true,
+            EntID: 'EndDate',
+            RecID: 'EndDate',
+            LastUpdated: '',
+            EntityName: 'Activity',
+            Name: 'EndDate',
             disabled: false,
         },
         {
@@ -200,15 +334,15 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             _AP: 'message',
             PropertyLabel: 'Message',
             NameDesc: 'Filter by message content',
-            DefaultAPValue: '',
+            DefaultAPValue: appliedFilter.message ?? '',
             Value: appliedFilter.message || null,
             ValueDesc: '',
-            SortOrder: 2,
+            SortOrder: 3,
             MaxInstances: 0,
             InputMask: null,
             RegEx: null,
             DisplayGroupControl: 'Filter Activities',
-            DisplayControl: 'EditTextControl',
+            DisplayControl: DisplayControlEnums.EditTextControl,
             ChangeEvent: '',
             Secured: false,
             IsNZ: true,
@@ -252,12 +386,19 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         if (!activities?.length) return [];
         let list = [...activities];
 
-        if (appliedFilter.datecreated?.trim()) {
-            const filterDateStr = appliedFilter.datecreated.trim().toLowerCase();
+        const hasStartDate = Boolean(appliedFilter.startDate?.trim());
+        const hasEndDate = Boolean(appliedFilter.endDate?.trim());
+
+        if (hasStartDate || hasEndDate) {
+            const startTs = hasStartDate ? parseFilterDateBoundary(appliedFilter.startDate!.trim(), false) : null;
+            const endTs = hasEndDate ? parseFilterDateBoundary(appliedFilter.endDate!.trim(), true) : null;
+
             list = list.filter((row) => {
-                const formatted = formatActivityDate(row.datecreated).toLowerCase();
-                const rawStr = String(row.datecreated || '').toLowerCase();
-                return formatted.includes(filterDateStr) || rawStr.includes(filterDateStr);
+                const ts = parseActivityDate(row.datecreated, row as Record<string, unknown>);
+                if (!ts) return false;
+                if (startTs != null && ts < startTs) return false;
+                if (endTs != null && ts > endTs) return false;
+                return true;
             });
         }
 
@@ -321,6 +462,41 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             myActivitiesProps.handleShowUserMessage?.('Unable to export activities. Please try again.');
         }
     }, [rowData, myActivitiesProps]);
+
+    const handleApplyFilter = useCallback((_filterDataJson: string, parsedData: Record<string, unknown>) => {
+        const merged = { ...latestFilterValuesRef.current, ...parsedData };
+        const { startDate, endDate } = extractDateRangeValues(merged);
+        const message = extractFieldValue(merged, 'message').trim();
+
+        setAppliedFilter({ startDate, endDate, message });
+        setIsFilterOpen(false);
+
+        let list = activities ? [...activities] : [];
+        if (startDate || endDate) {
+            const startTs = startDate ? parseFilterDateBoundary(startDate, false) : null;
+            const endTs = endDate ? parseFilterDateBoundary(endDate, true) : null;
+
+            list = list.filter((row) => {
+                const ts = parseActivityDate(row.datecreated, row as Record<string, unknown>);
+                if (!ts) return false;
+                if (startTs != null && ts < startTs) return false;
+                if (endTs != null && ts > endTs) return false;
+                return true;
+            });
+        }
+        if (message) {
+            const filterMsgStr = message.toLowerCase();
+            list = list.filter((row) => {
+                const msg = String(row.message || '').toLowerCase();
+                return msg.includes(filterMsgStr);
+            });
+        }
+
+        if (list.length >= 501) {
+            setPopupMessage("More than 500 records exist. Please use filter to refine your search.");
+            setIsPopupOpen(true);
+        }
+    }, [activities]);
 
     const showGrid = !loading && !error && rowData.length > 0;
 
@@ -394,61 +570,46 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
                     )}
                 </div>
             </div>
-            <PopupFilterForm
-                uniqueName={`${myActivitiesProps.uniqueName}-popup-filter`}
-                isOpen={isFilterOpen}
-                headerText="Filter Activities"
-                controls={filterFormControls}
-                isFilterChange={Boolean(appliedFilter.datecreated || appliedFilter.message)}
-                onApplyFilter={(_filterDataJson: string, parsedData: Record<string, unknown>) => {
-                    const datecreated = String(
-                        parsedData.datecreated ??
-                        parsedData.DateCreated ??
-                        parsedData['Filter Activities_datecreated'] ??
-                        ''
-                    ).trim();
-                    const message = String(
-                        parsedData.message ??
-                        parsedData.Message ??
-                        parsedData['Filter Activities_message'] ??
-                        ''
-                    ).trim();
-
-                    setAppliedFilter({ datecreated, message });
-                    setIsFilterOpen(false);
-
-                    // Check if matching filtered records count is >= 501
-                    let list = activities ? [...activities] : [];
-                    if (datecreated) {
-                        const filterDateStr = datecreated.toLowerCase();
-                        list = list.filter((row) => {
-                            const formatted = formatActivityDate(row.datecreated).toLowerCase();
-                            const rawStr = String(row.datecreated || '').toLowerCase();
-                            return formatted.includes(filterDateStr) || rawStr.includes(filterDateStr);
-                        });
-                    }
-                    if (message) {
-                        const filterMsgStr = message.toLowerCase();
-                        list = list.filter((row) => {
-                            const msg = String(row.message || '').toLowerCase();
-                            return msg.includes(filterMsgStr);
-                        });
-                    }
-
-                    if (list.length >= 501) {
-                        triggerOver500Popup();
-                    }
-                }}
-                onClose={() => setIsFilterOpen(false)}
-            />
-            <YesNoFormContainer
+            {isFilterOpen && (() => {
+                latestFilterValuesRef.current = {
+                    StartDate: appliedFilter.startDate ?? '',
+                    EndDate: appliedFilter.endDate ?? '',
+                    startDate: appliedFilter.startDate ?? '',
+                    endDate: appliedFilter.endDate ?? '',
+                    message: appliedFilter.message ?? '',
+                };
+                return (
+                    <PopupFilterForm
+                        uniqueName={`${myActivitiesProps.uniqueName}-popup-filter`}
+                        isOpen={isFilterOpen}
+                        headerText="Filter Activities"
+                        controls={filterFormControls}
+                        profileString={filterProfileString}
+                        isFilterChange={Boolean(appliedFilter.startDate || appliedFilter.endDate || appliedFilter.message)}
+                        onApplyFilter={handleApplyFilter}
+                        onFilterChange={(values) => {
+                            const { startDate, endDate } = extractDateRangeValues(values);
+                            const msgVal = extractFieldValue(values, 'message');
+                            latestFilterValuesRef.current = {
+                                ...latestFilterValuesRef.current,
+                                ...values,
+                                ...(startDate ? { StartDate: startDate, startDate } : {}),
+                                ...(endDate ? { EndDate: endDate, endDate } : {}),
+                                ...(msgVal ? { message: msgVal } : {}),
+                            };
+                        }}
+                        onClose={() => setIsFilterOpen(false)}
+                    />
+                );
+            })()}
+            {isPopupOpen && <YesNoFormContainer
                 uniqueName={`${myActivitiesProps.uniqueName}-over-500-popup`}
                 isOpen={isPopupOpen}
                 message={popupMessage}
                 dialogTitle="Information"
                 showOkButton={true}
                 handleOkButtonClick={() => setIsPopupOpen(false)}
-            />
+            />}
         </div>
     )
 }

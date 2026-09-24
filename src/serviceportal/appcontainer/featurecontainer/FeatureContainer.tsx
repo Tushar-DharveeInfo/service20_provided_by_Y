@@ -257,20 +257,22 @@ const FeatureContainer = (featureContainerProps: IFeatureContainer) => {
                 }}
                 className="nz-wh-100 nz-feature-content"
             >
-                <ExplorerContainer
-                    uniqueName={`${featureContainerProps.uniqueName}-explorer-container`}
-                    featureId={featureContainerProps.featureId}
-                    originalTreeData={originalTreeData}
-                    allowShowHeader={true}
-                    featureData={mainAppContext.featureRecords}
-                    headerText={featureContainerProps.headerText}
-                    clearCacheTreeData={handleClearCacheTreeData}
-                    selectedFeatureData={featureContainerProps.selectedFeatureData}
-                    updateOriginalTreeDataset={updateOriginalTreeDataset}
-                    handleShowUserMessage={handleShowUserMessage}
-                    updateStatusBarData={featureContainerProps.updateStatusBarData}
-                    handleReloadTree={handleReloadTree}
-                />
+                {!doNotRenderExplorerTree && (
+                    <ExplorerContainer
+                        uniqueName={`${featureContainerProps.uniqueName}-explorer-container`}
+                        featureId={featureContainerProps.featureId}
+                        originalTreeData={originalTreeData}
+                        allowShowHeader={true}
+                        featureData={mainAppContext.featureRecords}
+                        headerText={featureContainerProps.headerText}
+                        clearCacheTreeData={handleClearCacheTreeData}
+                        selectedFeatureData={featureContainerProps.selectedFeatureData}
+                        updateOriginalTreeDataset={updateOriginalTreeDataset}
+                        handleShowUserMessage={handleShowUserMessage}
+                        updateStatusBarData={featureContainerProps.updateStatusBarData}
+                        handleReloadTree={handleReloadTree}
+                    />
+                )}
             </div>
 
             {/* Direct feature render layout container (for FeaturesWithOwnLayout) */}

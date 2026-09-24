@@ -73,7 +73,7 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
   const {
     allowFeatureToRender,
     doNotRenderExplorerTree,
-    asRightPane: _asRightPane,
+    asRightPane,
     featureContainerProps,
     handleShowUserMessage,
     selectedNode: _selectedNode,
@@ -81,11 +81,10 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
   } = featureRenderContainerProps;
 
   const mainAppContext = useMainAppContext();
-  // const userInfoAndSubscription = mainAppContext?.userInfoAndSubscription;
-  // const purchaseBid = userInfoAndSubscription?.userInfo.tenantNickname?.trim();
-  // const purchaseCid = userInfoAndSubscription?.userInfo.username?.trim();
 
-  // void userInfoAndSubscription;
+  if (asRightPane && FeaturesWithOwnLayout.includes(featureContainerProps.featureId)) {
+    return null;
+  }
 
   const shouldRender = allowFeatureToRender ?? doNotRenderExplorerTree ?? true;
   if (!shouldRender) {

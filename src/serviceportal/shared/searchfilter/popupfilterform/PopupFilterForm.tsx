@@ -90,18 +90,49 @@ const PopupFilterForm: React.FC<IPopupFilterFormProps> = ({
     }, [isOpen, profileString, isFilterChange]);
 
     const handleSaveClick = useCallback(() => {
-        if (!isDirty) return;
         const filterDataJson = JSON.stringify([formValuesState]);
         setIsDirty(false);
         if (onApplyFilter) {
             onApplyFilter(filterDataJson, formValuesState);
         }
-    }, [isDirty, formValuesState, onApplyFilter]);
+    }, [formValuesState, onApplyFilter]);
+
+    const applyFieldToState = (target: Record<string, unknown>, key: string, value: unknown): void => {
+        target[key] = value;
+        const kLower = key.toLowerCase();
+        if (kLower.includes('datecreated')) {
+            target['datecreated'] = value;
+        }
+        if (kLower.includes('message')) {
+            target['message'] = value;
+        }
+        if ((key === 'dateRange' || kLower.includes('daterange')) && value && typeof value === 'object') {
+            const range = value as { startDate?: unknown; endDate?: unknown };
+            const s = range.startDate != null ? String(range.startDate) : '';
+            const e = range.endDate != null ? String(range.endDate) : '';
+            target['dateRange'] = range;
+            target['StartDate'] = s;
+            target['EndDate'] = e;
+            target['startDate'] = s;
+            target['endDate'] = e;
+        } else if (kLower === 'startdate') {
+            const s = value != null ? String(value) : '';
+            target['StartDate'] = s;
+            target['startDate'] = s;
+        } else if (kLower === 'enddate') {
+            const e = value != null ? String(value) : '';
+            target['EndDate'] = e;
+            target['endDate'] = e;
+        }
+    };
 
     const handleSaveFormInternal = useCallback(
         (profileDataJson: string) => {
             const parsed = parseProfileJsonSafely(profileDataJson);
-            const merged = { ...formValuesState, ...parsed };
+            const merged = { ...formValuesState };
+            for (const [k, v] of Object.entries(parsed)) {
+                applyFieldToState(merged, k, v);
+            }
             setIsDirty(false);
             if (onApplyFilter) {
                 onApplyFilter(profileDataJson, merged);
@@ -117,13 +148,32 @@ const PopupFilterForm: React.FC<IPopupFilterFormProps> = ({
             }
             if (name) {
                 setFormValuesState((prev) => {
-                    const next = { ...prev, [name]: value };
+                    const next = { ...prev };
+                    applyFieldToState(next, name, value);
                     if (onFilterChange) {
                         onFilterChange(next);
                     }
                     return next;
                 });
             }
+        },
+        [onFilterChange]
+    );
+
+    const handleValueChangeExternalInternal = useCallback(
+        (values: Record<string, unknown>) => {
+            if (!values || typeof values !== 'object') return;
+            setIsDirty(true);
+            setFormValuesState((prev) => {
+                const next = { ...prev };
+                for (const [k, v] of Object.entries(values)) {
+                    applyFieldToState(next, k, v);
+                }
+                if (onFilterChange) {
+                    onFilterChange(next);
+                }
+                return next;
+            });
         },
         [onFilterChange]
     );
@@ -215,6 +265,7 @@ const PopupFilterForm: React.FC<IPopupFilterFormProps> = ({
                         isAutoSave={true}
                         handleSaveForm={handleSaveFormInternal}
                         handleValueChange={handleValueChangeInternal}
+                        handleValueChangeExternal={handleValueChangeExternalInternal}
                     />
                 </div>
             </div>

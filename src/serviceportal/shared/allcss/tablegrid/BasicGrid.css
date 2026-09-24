@@ -10,6 +10,10 @@
     top: 0;
 }
 
+.ag-full-width-container {
+    width: auto !important;
+}
+
 .nz-right-mouse-action-cell-btn {
     display: flex;
 }
@@ -86,7 +90,7 @@
 }
 
 .ag-root-wrapper.ag-layout-normal {
-    height: auto;
+    height: 100%;
 }
 
 .ag-root-wrapper {

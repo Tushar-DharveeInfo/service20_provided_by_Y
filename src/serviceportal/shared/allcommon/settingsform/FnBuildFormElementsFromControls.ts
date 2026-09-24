@@ -34,6 +34,11 @@ const FnGetDisplayControlForForm = (controlName: string): ControlType => {
         [DisplayControlEnums.HTMLEditControl]: 'htmlEdit',
         [DisplayControlEnums.HiddenEditTextControl]: 'hiddenEditText',
         [DisplayControlEnums.EmailControl]: 'email',
+        [DisplayControlEnums.PeriodControl]: 'dateRange',
+        DateRangeControl: 'dateRange',
+        dateRange: 'dateRange',
+        EuropeanDateRangeControl: 'europeanDateRange',
+        europeanDateRange: 'europeanDateRange',
     };
 
     return map[controlName] ?? 'text';
@@ -379,23 +384,30 @@ const FnBuildFormElementsFromControls = (
 
                             if (col.Name === "StartDate") {
 
-                                const startValue = selectedProfile?.StartDate ? FnFormatDateWithAppFormat(selectedProfile?.StartDate, false) : undefined;
-                                const endValue = selectedProfile?.EndDate ? FnFormatDateWithAppFormat(selectedProfile?.EndDate, false) : undefined;
+                                const rawStart = selectedProfile?.StartDate ?? selectedProfile?.startDate;
+                                const rawEnd = selectedProfile?.EndDate ?? selectedProfile?.endDate;
+                                const startValue = rawStart ? FnFormatDateWithAppFormat(rawStart, false) : undefined;
+                                const endValue = rawEnd ? FnFormatDateWithAppFormat(rawEnd, false) : undefined;
 
                                 isDateRangeCreated = true;
+
+                                const rangeLabel = (col.PropertyLabel && !['start date', 'startdate', 'start_date'].includes(col.PropertyLabel.toLowerCase()))
+                                    ? col.PropertyLabel
+                                    : "Period";
 
                                 return {
                                     key: `${groupName ?? "default"}_dateRange_${index}`,
                                     field: "dateRange",
-                                    label: "Period",
+                                    label: rangeLabel,
                                     startLabel: "Start Date",
                                     endLabel: "End Date",
                                     datatype: '',
-                                    defaultvalue: startValue && endValue ? { startDate: startValue, endDate: endValue } : undefined,
+                                    defaultvalue: (startValue || endValue) ? { startDate: startValue ?? '', endDate: endValue ?? '' } : undefined,
                                     displaycontrol: isDisabled ? 'text' : measurementUnit?.toLowerCase() === "europe" ? 'europeanDateRange' : 'dateRange',
                                     required: col.IsRequired ? true : false,
                                     disabled: isDisabled,
                                     displayunit: displayUnit,
+                                    max: col.MaxDate || undefined,
                                     onChangedValue: isReadOnlyControl ? undefined : handleChangedControlValue
                                 };
                             }
