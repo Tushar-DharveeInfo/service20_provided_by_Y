@@ -83,13 +83,13 @@ const TitleContainer = (titleContainerProps: ITitleContainer) => {
 
     useEffect(() => {
         if (mainAppContext.featureRecords.length > 0) {
-            const filteredAppqa = mainAppContext.featureRecords.filter((item) => { return ((item._Feature as unknown as number) > 40 && (item._Feature as unknown as number) < 50) || ((item._Feature as unknown as number) > 90 && (item._Feature as unknown as number) < 100) });
+            const filteredAppqa = mainAppContext.featureRecords.filter((item) => { return ((item._Feature as unknown as number) > 40 && (item._Feature as unknown as number) < 59) || ((item._Feature as unknown as number) > 90 && (item._Feature as unknown as number) < 100) });
             if (filteredAppqa.length > 0) {
                 const appqaMenu: IMenuItem[] = []
                 const appqaSubMenu: IMenuItem[] = []
                 filteredAppqa.sort((a, b) => b.SortOrder - a.SortOrder);
                 filteredAppqa.forEach((element) => {
-                    if ((element._Feature as unknown as number) > 50 && (element._Feature as unknown as number) < 100) {
+                    if ((element._Feature as unknown as number) > 59 && (element._Feature as unknown as number) < 100) {
                         appqaSubMenu.push(element)
                     } else {
                         appqaMenu.push(element)

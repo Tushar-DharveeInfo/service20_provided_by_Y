@@ -227,6 +227,30 @@ export interface ITodoDoc {
     lastupdated: string;
   }
 
+/** Top-level collection: mfg */
+export interface IMfg {
+  [mfgkey: string]: string;
+}
+export type IMfgDoc = IMfg;
+
+/** mfg sub-collection: eqidallocated */
+export interface IEQIDAllocated {
+  [mfgkey: string]: string[];
+}
+export type IEqidAllocatedDoc = IEQIDAllocated;
+
+/** mfg sub-collection: mfgvsprodline */
+export interface IMfgVsProdline {
+  [mfgkey: string]: string[];
+}
+export type IMfgVsProdlineDoc = IMfgVsProdline;
+
+/** mfg sub-collection: mfgvsmfgeqtype */
+export interface IMfgVsMfgEqtype {
+  [mfgkey: string]: string[];
+}
+export type IMfgVsMfgEqtypeDoc = IMfgVsMfgEqtype;
+
 /** Maps each collection name from CollectionsAndFieldsPolicy.json to its document interface. */
 export interface ICollectionDocMap {
   businesses: IBusinessDoc;
@@ -243,6 +267,10 @@ export interface ICollectionDocMap {
   todo: ITodoDoc;
   prospect: IProspectDoc;
   tenantidmap: ITenantIdMapDoc;
+  mfg: IMfg;
+  eqidallocated: IEQIDAllocated;
+  mfgvsprodline: IMfgVsProdline;
+  mfgvsmfgeqtype: IMfgVsMfgEqtype;
 }
 
 export type CollectionName = keyof ICollectionDocMap;

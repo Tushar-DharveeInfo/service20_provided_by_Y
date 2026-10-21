@@ -24,6 +24,7 @@ const FeaturePendingInfo = () => <p>Y will provide information.</p>
 const MyProfile = lazy(() => import('../../features/profile/myprofile/MyProfile.tsx'))
 const MyActivities = lazy(() => import('../../features/profile/myactivities/MyActivities'))
 const MySubscriptions = lazy(() => import('../../features/profile/mysubscriptions/MySubscriptions.tsx'))
+const Reorder = lazy(() => import('../../features/buy/reorder/Reorder.tsx'))
 
 // const NetZoom = lazy(() => import('../../features/buy/netzoom/NetZoom.tsx'))
 // const VisioStencils = lazy(() => import('../../features/buy/visiostencils/VisioStencils.tsx'))
@@ -142,14 +143,20 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
     //     </ErrorBoundary>
     //   );
 
-    //   case BuyEnums.Reorder:
-    //   return (
-    //     <ErrorBoundary>
-    //       <Suspense fallback={<Loader />}>
-    //         {purchaseBid && purchaseCid ? <Reorder bid={purchaseBid} /> : null}
-    //       </Suspense>
-    //     </ErrorBoundary>
-    //   );
+    case BuyEnums.Reorder:
+      return (
+        <ErrorBoundary>
+          <Suspense fallback={<Loader />}>
+            <Reorder
+              uniqueName={'feature-buy-reorder'}
+              featureId={featureContainerProps.featureId}
+              headerText={featureContainerProps.headerText}
+              handleShowUserMessage={handleShowUserMessage}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      );
+
 
 
     // case PurchaseEnums.Cart:
