@@ -19,7 +19,8 @@ import { ServiceDataProvider } from './shared/context/contextandprovider/Service
 import type { IAxiosInterceptorDeps } from '@n20a/libaxios'
 import { AuthSession, getFirebaseServices } from '@n20a/libauth'
 
-import { getBidCidMap } from './shared/bidcidmap/bidcidmap';//Yadav-comment after actual bid, cid data is available
+import { fnFilterPermittedFeatures } from './shared/allcommon/menu/FnFeatureNodeType';
+import { createAuthSession, loadFeatureRecords, loadRuntimeConfig, parseApStringArray, toDeploymentEnv } from './shared/allcommon/NzAppBootstrap';
 
 GridModuleRegistry.registerModules([GridAllCommunityModule]);
 
@@ -30,7 +31,6 @@ interface INzApp {
     onSuccess: () => void;
     onError: (error: string) => void;
 }
-
 
 const fnFormatFeature = (record: Record<string, any>) => {
 
@@ -76,6 +76,10 @@ function NzLoadContextAndVariables({ uniqueName, user, fbToken, onError, onSucce
 
     const sessionContext = useSessionContext();
     const mainAppContext = useMainAppContext();
+    const { ap, deploymentVars } = mainAppContext;
+
+// console.log('Y-mainAppContext:', mainAppContext);
+    const permittedapps = ['saas', 'sm', 'service', "netzoom", "visiostencils"];
 
     const reportFatalError = useCallback(
         (message: string, err?: unknown) => {
@@ -84,38 +88,12 @@ function NzLoadContextAndVariables({ uniqueName, user, fbToken, onError, onSucce
         },
         [onError]
     );
-
+    
     useEffect(() => {
         const loadDeploymentVars = async () => {
             try {
-                let configObj: Record<string, unknown> =
-                    (window as Window & { APP_CONFIG?: Record<string, unknown>; appSettings?: Record<string, unknown> }).APP_CONFIG
-                    ?? (window as Window & { appSettings?: Record<string, unknown> }).appSettings
-                    ?? {};
-
-                if (Object.keys(configObj).length === 0) {
-                    try {
-                        const resp = await fetch('/config.js');
-                        if (resp.ok) {
-                            const scriptContent = await resp.text();
-                            const fn = new Function('window', scriptContent);
-                            fn(window);
-                            configObj =
-                                (window as Window & { APP_CONFIG?: Record<string, unknown>; appSettings?: Record<string, unknown> }).APP_CONFIG
-                                ?? (window as Window & { appSettings?: Record<string, unknown> }).appSettings
-                                ?? {};
-                        }
-                    } catch (fetchErr) {
-                        console.warn("Failed to fetch /config.js:", fetchErr);
-                    }
-                }
-
-                const appConfig: IDeploymentEnv[] = Object.entries(configObj).map(
-                    ([key, value]) => ({
-                        key,
-                        value: String(value)
-                    })
-                );
+                const configObj = await loadRuntimeConfig();
+                const appConfig = toDeploymentEnv(configObj);
 
                 if (appConfig.length === 0) {
                     throw new Error("Environment configuration not found in config.js.");
@@ -138,102 +116,231 @@ function NzLoadContextAndVariables({ uniqueName, user, fbToken, onError, onSucce
     }, []);
 
     useEffect(() => {
+        const root = document.documentElement;
+        root.style.setProperty("--node_height", NodeHeight);
+        root.style.setProperty("--submenu_height", SubMenuHeight);
+    }, []);
+
+    useEffect(() => {
         if (!isDeploymentVarsLoaded) return;
 
-        const isMountedRef = { current: true };
-
-        const initializeData = async () => {
+        const initializeData = async () => 
+        {
             if (!mainAppContext.deploymentVars.length) {
                 reportFatalError("Deployment variables are not loaded.");
                 return;
             }
-            if (!isMountedRef.current) return;
-
-            let featureRecords: IFeatureItem[] = [];
-            try {
-                const response = await fetch('/serviceFeature.json');
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch /serviceFeature.json: ${response.status}`);
-                }
-                const rawFeatures = await response.json();
-                if (Array.isArray(rawFeatures)) {
-                    featureRecords = rawFeatures.map(fnFormatFeature) as IFeatureItem[];
-                } else {
-                    throw new Error("serviceFeature.json is not an array");
-                }
-            } catch (err) {
-                console.error("Error loading serviceFeature.json:", err);
-                reportFatalError("Failed to load features from serviceFeature.json");
+            if (!mainAppContext.ap?.length) {
                 return;
             }
 
-            if (!featureRecords.length) {
-                reportFatalError("Features table is empty");
-                return;
+            try 
+            {
+                const featureRecords = await loadFeatureRecords();
+                if (!featureRecords.length) {
+                    reportFatalError("Features table is empty");
+                    return;
+                }
+
+                const availableAppsRaw = mainAppContext.getApValue("AvailableApps");
+                const availableApps = parseApStringArray(availableAppsRaw);  //it converts raw string to array of string
+
+                if (!availableApps.length) {
+                    reportFatalError("AvailableApps parameter is missing or invalid in AP configuration.");
+                    return;
+                }
+
+                const smRolesRaw = mainAppContext.getApValue("SmRoles");
+                const smRoles = parseApStringArray(smRolesRaw);  //it converts raw string to array of string
+
+                if (!smRoles.length) {
+                    reportFatalError("smRoles parameter is missing or invalid in AP configuration.");
+                    return;
+                }
+
+
+                const authSession = createAuthSession({
+                    user,
+                    deploymentVars: mainAppContext.deploymentVars,
+                    availableApps,
+                    smRoles: smRoles
+                });
+
+                mainAppContext.setAuthSession(authSession);
+
+                const initialFilteredFeatures = fnFilterPermittedFeatures(featureRecords, authSession, {
+                    authSession,
+                });
+                mainAppContext.setFeatureRecords(initialFilteredFeatures);
+                sessionContext.setSessionList([]);
+                setIsSessionCreated(true);
+
+                try {
+                    onSuccess();
+                } catch (error) {
+                    console.error("Error in onSuccess callback:", error);
+                }
             }
-
-            mainAppContext.setFeatureRecords(featureRecords);
-
-            let bid = user.email?.split('@')[1]?.trim().toLowerCase().split('.')[0] ?? "";
-
-            let cid = user.email ?? user.id;
-
-            const bidCidMap = getBidCidMap(user.id, user.email ?? "");
-            debugger
-            const role =
-                (user.claims as any)?.toolboxRole || "";
-
-            const permittedapps = ['saas', 'sm', 'service', "netzoom", "visiostencils"];
-            const bidCid = {
-                bid: "bid_109",
-                cid: "cid_bid_109_1"
-            };
-            bid = bidCid?.bid;
-            cid = bidCid?.cid;
-            const authSession: IUserAuthSession = {
-                id: user.id,
-                username: user.username,
-                displayName: user.displayName,
-                email: user.email ?? null,
-                phoneNumber: user.phoneNumber ?? null,
-                authType: String(user.authType ?? ""),
-                tenantNickname: user.tenantNickname ?? null,
-                bucketName: mainAppContext.deploymentVars[0]?.BUCKET_NAME ?? mainAppContext.deploymentVars[0]?.FIREBASE_BUCKET ?? 'n20-bucket-01',
-                baseFolder: mainAppContext.deploymentVars[0]?.BASE_FOLDER ?? 'sm',
-                bid,
-                cid,
-                // bid: bidCidMap?.bid,
-                // cid: bidCidMap?.cid,
-                authrole: role,
-                toolboxRole: (user.claims as any)?.toolboxRole ?? (user as any)?.toolboxRole ?? role,
-                permittedapps,
-                claims: user.claims ?? null,
-                isAuthenticated: true,
-                ProductName: (user as any)?.ProductName ?? (user as any)?.productName ?? "NetZoom",
-            };
-
-            mainAppContext.setAuthSession(authSession);
-
-            sessionContext.setSessionList([]);
-            setIsSessionCreated(true);
-
-            try {
-                onSuccess();
-            } catch (error) {
-                console.error("Error in onSuccess callback:", error);
+            catch (err)
+            {
+                console.error("Error initializing app bootstrap data:", err);
+                reportFatalError("Failed to load features from smFeatures.json.");
+                return;
             }
         };
 
         void initializeData();
+    }, [isDeploymentVarsLoaded, mainAppContext.deploymentVars, mainAppContext.ap]);
 
-        const root = document.documentElement;
-        root.style.setProperty("--node_height", NodeHeight);
-        root.style.setProperty("--submenu_height", SubMenuHeight);
+    // useEffect(() => {
+    //     const loadDeploymentVars = async () => {
+    //         try {
+    //             let configObj: Record<string, unknown> =
+    //                 (window as Window & { APP_CONFIG?: Record<string, unknown>; appSettings?: Record<string, unknown> }).APP_CONFIG
+    //                 ?? (window as Window & { appSettings?: Record<string, unknown> }).appSettings
+    //                 ?? {};
 
-        return () => {
-            isMountedRef.current = false;
-        };
-    }, [isDeploymentVarsLoaded, mainAppContext.deploymentVars]);
+    //             if (Object.keys(configObj).length === 0) {
+    //                 try {
+    //                     const resp = await fetch('/config.js');
+    //                     if (resp.ok) {
+    //                         const scriptContent = await resp.text();
+    //                         const fn = new Function('window', scriptContent);
+    //                         fn(window);
+    //                         configObj =
+    //                             (window as Window & { APP_CONFIG?: Record<string, unknown>; appSettings?: Record<string, unknown> }).APP_CONFIG
+    //                             ?? (window as Window & { appSettings?: Record<string, unknown> }).appSettings
+    //                             ?? {};
+    //                     }
+    //                 } catch (fetchErr) {
+    //                     console.warn("Failed to fetch /config.js:", fetchErr);
+    //                 }
+    //             }
+
+    //             const appConfig: IDeploymentEnv[] = Object.entries(configObj).map(
+    //                 ([key, value]) => ({
+    //                     key,
+    //                     value: String(value)
+    //                 })
+    //             );
+
+    //             if (appConfig.length === 0) {
+    //                 throw new Error("Environment configuration not found in config.js.");
+    //             }
+
+    //             mainAppContext.setDeploymentVars(appConfig);
+    //             setIsDeploymentVarsLoaded(true);
+    //         } catch (error) {
+    //             reportFatalError(
+    //                 error instanceof Error
+    //                     ? error.message
+    //                     : "Failed to load environment configuration."
+    //             );
+    //             setIsDeploymentVarsLoaded(false);
+    //             setIsSessionCreated(false);
+    //         }
+    //     };
+
+    //     void loadDeploymentVars();
+    // }, []);
+
+    // useEffect(() => {
+    //     if (!isDeploymentVarsLoaded) return;
+
+    //     const isMountedRef = { current: true };
+
+    //     const initializeData = async () => {
+    //         if (!mainAppContext.deploymentVars.length) {
+    //             reportFatalError("Deployment variables are not loaded.");
+    //             return;
+    //         }
+    //         if (!isMountedRef.current) return;
+
+    //         let featureRecords: IFeatureItem[] = [];
+    //         try {
+    //             const response = await fetch('/serviceFeature.json');
+    //             if (!response.ok) {
+    //                 throw new Error(`Failed to fetch /serviceFeature.json: ${response.status}`);
+    //             }
+    //             const rawFeatures = await response.json();
+    //             if (Array.isArray(rawFeatures)) {
+    //                 featureRecords = rawFeatures.map(fnFormatFeature) as IFeatureItem[];
+    //             } else {
+    //                 throw new Error("serviceFeature.json is not an array");
+    //             }
+    //         } catch (err) {
+    //             console.error("Error loading serviceFeature.json:", err);
+    //             reportFatalError("Failed to load features from serviceFeature.json");
+    //             return;
+    //         }
+
+    //         if (!featureRecords.length) {
+    //             reportFatalError("Features table is empty");
+    //             return;
+    //         }
+
+    //         mainAppContext.setFeatureRecords(featureRecords);
+    //         const role =  (user.claims as any)?.toolboxRole || "";
+
+    //         // let bid = user.email?.split('@')[1]?.trim().toLowerCase().split('.')[0] ?? "";
+    //         // let cid = user.email ?? user.id;
+
+    //         // const bidCidMap = getBidCidMap(user.id, user.email ?? "");
+    //         // debugger
+
+    //         // const bidCid = {
+    //         //     bid: "bid_109",
+    //         //     cid: "cid_bid_109_1"
+    //         // };
+    //         // bid = bidCid?.bid;
+    //         // cid = bidCid?.cid;
+
+    //         const authSession: IUserAuthSession = {
+    //             id: user.id,
+    //             username: user.username,
+    //             displayName: user.displayName,
+    //             email: user.email ?? null,
+    //             phoneNumber: user.phoneNumber ?? null,
+    //             authType: String(user.authType ?? ""),
+    //             tenantNickname: user.tenantNickname ?? null,
+    //             bucketName: mainAppContext.deploymentVars[0]?.BUCKET_NAME ?? mainAppContext.deploymentVars[0]?.FIREBASE_BUCKET ?? 'n20-bucket-01',
+    //             baseFolder: mainAppContext.deploymentVars[0]?.BASE_FOLDER ?? 'sm',
+    //             bid: user.tenantNickname ?? "", 
+    //             cid: user.email ?? "",
+
+    //             authrole: role,
+    //             toolboxRole: (user.claims as any)?.toolboxRole ?? (user as any)?.toolboxRole ?? role,
+    //             permittedapps,
+    //             claims: user.claims ?? null,
+    //             isAuthenticated: true,
+    //             ProductName: (user as any)?.ProductName ?? (user as any)?.productName ?? "NetZoom",
+    //         };
+
+    //         mainAppContext.setAuthSession(authSession);
+
+    //         sessionContext.setSessionList([]);
+    //         setIsSessionCreated(true);
+
+    //         try {
+    //             onSuccess();
+    //         } catch (error) {
+    //             console.error("Error in onSuccess callback:", error);
+    //         }
+    //     };
+
+    //     void initializeData();
+
+    //     const root = document.documentElement;
+    //     root.style.setProperty("--node_height", NodeHeight);
+    //     root.style.setProperty("--submenu_height", SubMenuHeight);
+
+    //     return () => {
+    //         isMountedRef.current = false;
+    //     };
+    // }, [isDeploymentVarsLoaded, mainAppContext.deploymentVars]);
+
+
+    // console.log('Y-[NzAppService]-mainAppContext', mainAppContext);
 
     const handleThemeChange = useCallback((theme: unknown) => {
         if (typeof theme !== 'object' || theme === null || !('name' in theme)) {

@@ -29,27 +29,18 @@ const FnGetLoggedInStatusMessage = (
 ): string => {
     const displayName = FnGetAuthDisplayName(authSession);
     const subscriberProduct = FnGetSubscriberProduct(authSession);
-    const bid = String(authSession?.bid ?? "").trim();
     const cid = String(authSession?.cid ?? "").trim();
 
     let identity = "You are logged in as a guest user";
-    if (displayName && subscriberProduct) {
-        identity = `You are logged in as ${displayName} ${subscriberProduct}`;
-    } else if (displayName) {
+    if (displayName) {
         identity = `You are logged in as ${displayName}`;
-    } else if (subscriberProduct) {
-        identity = `You are logged in as a ${subscriberProduct}`;
     } else if (!authSession) {
         identity = "You are logged in as a guest user";
     }
 
     const scopeParts: string[] = [];
-    if (bid) scopeParts.push(`bid=${bid}`);
-    if (cid) scopeParts.push(`cid=${cid}`);
-    if (!scopeParts.length) {
-        return identity;
-    }
-    return `${identity}. ${scopeParts.join(". ")}`;
+    if (cid) scopeParts.push(` ${cid}`);
+    return `${identity}`;
 };
 
 export { FnGetLoggedInStatusMessage, FnGetAuthDisplayName, FnGetSubscriberProduct };

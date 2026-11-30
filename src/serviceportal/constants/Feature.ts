@@ -37,8 +37,7 @@ enum ProfileEnums {
 
 // Buy  menu feature ids
 enum BuyEnums {
-    Buy = "120",
-    Purchase = "124",
+    Buy = "124",
     Reorder = "126",
     EULA = "128",
     NetZoom = "130",
@@ -69,14 +68,20 @@ enum FaqEnums {
     FAQ = "302",
 }
 
-// FAQ menu feature ids
+// Client Identity menu feature ids
+enum UserManagementEnums {
+    IdentityManagement = "800",
+    UserIdentityManagement = "802",
+}
+
+// About menu feature ids
 enum AboutEnums {
     About = "990",
     AboutNetZoom = "992",
 }
 
-// Purchase QA feature ids (under Buy Purchase)
-enum PurchaseEnums {
+// Buy QA feature ids (under Buy Buy)
+enum BuyEnums {
     Cart = "1222",
     Orders = "1224",
 }
@@ -103,9 +108,10 @@ enum SidebarEnum {
 export {
     FeatureMenuRange, AppQA, AppQARange
     , ProfileEnums, BuyEnums, ServicesEnums, DownloadEnums
-    , FaqEnums, AboutEnums, PurchaseEnums
+    , FaqEnums, AboutEnums
     , FeatureQARange
     , KebabMenuRange,
+    UserManagementEnums,
     deviceModelTabs,
     SidebarEnum
 }

@@ -9,4 +9,4 @@ export type { IDeploymentEnv, IDeploymentEnvResponse } from './shared/allinterfa
 export type { IControl } from './shared/allinterface/settingsform/ISettingsLibForm'
 export { DisplayControlEnums } from './shared/alldefaultprops/basic/DefaultPropsFormContainer'
 export type { INoteItems } from './shared/allinterface/sidebar/IFqaNotes'
-export type { ITicket, TicketId, TicketStatus } from './features/services/myrequests/tickets/ITicket'
+export type { ITicket, TicketId, TicketStatus} from './features/services/myrequests/tickets/ITicket'

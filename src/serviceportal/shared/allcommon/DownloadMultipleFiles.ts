@@ -43,7 +43,7 @@ const useDownloadMultipleVssfiles = (options: IUseDownloadMultipleVssfilesOption
             pathToFileName.set(storagePath, name)
             return storagePath
         })
-// console.log('Y-DownloadMultiple Storage paths to download:', storagePaths)
+console.log('Y-DownloadMultiple Storage paths to download:', storagePaths)
 
         async function download() {
             let blobUrls: string[] = []

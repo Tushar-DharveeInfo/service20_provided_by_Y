@@ -53,13 +53,13 @@ if (envOverride) {
 } else {
   envValues = parseEnv(readFileSync(envPath, 'utf8'));
 }
+const authType = envValues.VITE_AUTH_TYPE ?? 'fb';  //force it to 'fb' ; sm20 and service20 must use firebase auth 'fb'
 
-const authType = envValues.VITE_AUTH_TYPE ?? 'basic';
 const tenantNickname = envValues.VITE_TENANT_NICKNAME ?? 'netzoom-uhjpe';
 const tenantDisplayName = envValues.VITE_TENANT_DISPLAY_NAME ?? 'NetZoom';
 const apiAt = envValues.VITE_API_AT ?? 'n20api';
 const nodeEnv = envValues.VITE_NODE_ENV ?? 'development';
-const deployment = envValues.DEPLOYMENT_DEPLOYMENT ?? 'OnPremises';
+const deployment = envValues.DEPLOYMENT_DEPLOYMENT ?? 'OnPremises';  //force it to firebase hosting
 
 const configJsContent = [
   'window.appSettings = {',
@@ -80,6 +80,7 @@ const configJsContent = [
   `  FIREBASE_APP_ID: '${envValues.VITE_FIREBASE_APP_ID ?? ''}',`,
 
   `  FIREBASE_BUCKET: '${envValues.VITE_FIREBASE_BUCKET ?? ''}',`,
+  `  FIREBASE_SMBASEFOLDER: '${envValues.VITE_FIREBASE_SMBASEFOLDER ?? ''}',`,
   `  FIREBASE_LIBFOLDER: '${envValues.VITE_FIREBASE_LIBFOLDER ?? ''}',`,
   `  FIREBASE_VSSFOLDER: '${envValues.VITE_FIREBASE_VSSFOLDER ?? ''}',`,
   `  FIREBASE_FSDB: '${envValues.VITE_FIREBASE_FSDB ?? ''}',`,
@@ -113,6 +114,7 @@ const appSettings = {
   'FIREBASE_APP_ID': envValues.VITE_FIREBASE_APP_ID ?? '',
 
   'FIREBASE_BUCKET': envValues.VITE_FIREBASE_BUCKET ?? '',
+  'FIREBASE_SMBASEFOLDER': envValues.VITE_FIREBASE_SMBASEFOLDER ?? '',
   'FIREBASE_LIBFOLDER': envValues.VITE_FIREBASE_LIBFOLDER ?? '',
   'FIREBASE_VSSFOLDER': envValues.VITE_FIREBASE_VSSFOLDER ?? '',
   'FIREBASE_FSDB': envValues.VITE_FIREBASE_FSDB ?? ''

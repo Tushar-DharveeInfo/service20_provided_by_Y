@@ -10,7 +10,7 @@ import '@n20a/libavnotes/style.css'
 import { Label } from "../../../shared/basic/label/Label.tsx"
 import { FnGetCssVariable } from "../../../shared/allcommon/FnGetCssVariable.ts"
 import { Image } from "../../../shared/basic/image/Image.tsx"
-import { FnConvertDateToUtcOrUtcToDate } from "../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToDate.ts"
+import { FnConvertDateToUtcOrUtcToLocalDate } from "../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate.ts"
 import { FilterKeywordControl } from "../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl.tsx"
 import { YesNoFormContainer } from "../../../shared/basic/yesnoformcontainer/YesNoFormContainer.tsx"
 import { useBusinessTickets, useFileDownload, useFileDelete } from "@n20a/libfsdb"
@@ -736,7 +736,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                                         <div className="nz-note-date">
                                             <Label
                                                 uniqueName={`${uniqueName}-date-${index}`}
-                                                label={FnConvertDateToUtcOrUtcToDate(
+                                                label={FnConvertDateToUtcOrUtcToLocalDate(
                                                     resolveFirestoreDate(item.lastupdated || item.daterequested),
                                                     false,
                                                     true

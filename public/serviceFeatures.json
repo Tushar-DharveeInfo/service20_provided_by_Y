@@ -6,7 +6,7 @@
     "Feature": "41",
     "NodeType": "",
     "Label": "Signout",
-    "Tooltip": "Click to Close sessions and Logout. ",
+    "Tooltip": "Click to Close sessions and Logout.",
     "SortOrder": "1",
     "DefaultQA": "",
     "Alias": ""
@@ -41,11 +41,11 @@
     "MenuID": "10",
     "Feature": "44",
     "NodeType": "",
-    "Label": "Contact Support",
+    "Label": "Contact",
     "Tooltip": "Contact us for Support and Services",
     "SortOrder": "4",
     "DefaultQA": "",
-    "Alias": ""
+    "Alias": "RequestSupport"
   },
   {
     "Secured": "",
@@ -96,78 +96,6 @@
     "Alias": ""
   },
   {
-    "Secured": "",
-    "EntityName": "Feature",
-    "MenuID": "120",
-    "Feature": "120",
-    "NodeType": "",
-    "Label": "Buy",
-    "Tooltip": "Purchase Products and Services",
-    "SortOrder": "120",
-    "DefaultQA": "",
-    "Alias": ""
-  },
-  {
-    "Secured": "",
-    "EntityName": "Feature",
-    "MenuID": "120",
-    "Feature": "124",
-    "NodeType": "",
-    "Label": "Purchase",
-    "Tooltip": "Purchase Products and Services",
-    "SortOrder": "1",
-    "DefaultQA": "",
-    "Alias": ""
-  },
-  {
-    "Secured": "",
-    "EntityName": "Feature",
-    "MenuID": "120",
-    "Feature": "126",
-    "NodeType": "",
-    "Label": "Reorder",
-    "Tooltip": "Reorder Products and Services",
-    "SortOrder": "2",
-    "DefaultQA": "",
-    "Alias": ""
-  },
-  {
-    "Secured": "",
-    "EntityName": "Feature",
-    "MenuID": "120",
-    "Feature": "128",
-    "NodeType": "",
-    "Label": "EULA",
-    "Tooltip": "End User License Agreement",
-    "SortOrder": "3",
-    "DefaultQA": "",
-    "Alias": ""
-  },
-  {
-    "Secured": "",
-    "EntityName": "Feature",
-    "MenuID": "120",
-    "Feature": "130",
-    "NodeType": "",
-    "Label": "NetZoom Brochure",
-    "Tooltip": "NetZoom Subscriptions",
-    "SortOrder": "4",
-    "DefaultQA": "",
-    "Alias": "N"
-  },
-  {
-    "Secured": "",
-    "EntityName": "Feature",
-    "MenuID": "120",
-    "Feature": "132",
-    "NodeType": "",
-    "Label": "Visio Stencils Brochure",
-    "Tooltip": "Visio Stencils Subscriptions",
-    "SortOrder": "5",
-    "DefaultQA": "",
-    "Alias": "Visio"
-  },
-  {
     "Secured": "1",
     "EntityName": "Feature",
     "MenuID": "150",
@@ -189,7 +117,7 @@
     "Tooltip": "My Tickets",
     "SortOrder": "1",
     "DefaultQA": "",
-    "Alias": ""
+    "Alias": "MyRequests"
   },
   {
     "Secured": "1",
@@ -282,7 +210,7 @@
     "Feature": "992",
     "NodeType": "",
     "Label": "About NetZoom",
-    "Tooltip": "About NetZoom",
+    "Tooltip": "About NetZoom Inc.",
     "SortOrder": "1",
     "DefaultQA": "1",
     "Alias": "N"

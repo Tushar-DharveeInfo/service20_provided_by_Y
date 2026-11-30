@@ -47,7 +47,7 @@ const searchProps: ExpandableListSearchState = {
     searchInputValue: "",
 };
 
-/* DefaultQA from feature.json is "1" / true — prefer that submenu on load / open. */
+/* DefaultQA from features.json is "1" / true — prefer that submenu on load / open. */
 const isDefaultQaMenuItem = (item: IMenuItem): boolean =>
     item.DefaultQA === true || item.DefaultQA === 1 || item.DefaultQA === "1";
 

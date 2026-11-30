@@ -4,7 +4,7 @@ import { IRefData } from "../../allinterface/basic/IRefData";
 import { FnGetRefList } from "../basic/FnGetRefList";
 import { IStatusBar } from "../../context/allinterface/IStatusBar";
 import { DELIMITER } from "../../alldefaultprops/basic/DefaultPropsChekedListBoxControl";
-import { FnConvertDateToUtcOrUtcToDate } from "../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToDate";
+import { FnConvertDateToUtcOrUtcToLocalDate } from "../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate";
 import { hideGridData } from "../../alldefaultprops/tablegrid/DefaultPropsBasicGrid";
 import { IControl, IControlProperties } from "../../allinterface/settingsform/ISettingsLibForm";
 import { FnGetPrefixedPropertyValue } from "./FnGetPrefixedPropertyValue";
@@ -306,7 +306,7 @@ const FnBuildFormElementsFromControls = (
                     if (!displayControl) return null;
                     let controlLabel = col.PropertyLabel;
                     if (fieldName.includes("lastupdated") && value && !isFormattedDate(value)) {
-                        value = FnConvertDateToUtcOrUtcToDate(value, false, true)
+                        value = FnConvertDateToUtcOrUtcToLocalDate(value, false, true)
                     }
                     else if ((fieldName.startsWith("date") || fieldName.endsWith("date")) && value) {
                         const getDateOnly = (value: unknown): string => {
@@ -341,7 +341,7 @@ const FnBuildFormElementsFromControls = (
                         value = FnExtractTimeFromDateTime(value || null)
                     }
                     else if (displayControl === "date") {
-                        value = FnConvertDateToUtcOrUtcToDate(value, false, true)
+                        value = FnConvertDateToUtcOrUtcToLocalDate(value, false, true)
                     }
                     else if (col?.Name?.toLowerCase() === "entityname" && !value) {
                         value = entityName;

@@ -26,6 +26,7 @@ const useLoadRemoteJson = <T = unknown>(options: IUseLoadRemoteJsonOptions<T>): 
     useEffect(() => {
         let isMounted = true
         const storagePath = `${bucket}/${baseFolder}/${fileName}`
+// console.log('Y-[LoadRemoteJsonHooks] LoadRemoteJsonHooks options:', options)
 
         async function load() {
             try {

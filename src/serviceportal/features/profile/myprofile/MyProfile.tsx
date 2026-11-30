@@ -150,7 +150,7 @@ const MyProfile = (myProfileProps: IMyProfile) => {
 
             if (result && result.success !== false) {
                 try {
-                    await mainAppContext.createActivityLog?.(`${cid} of ${bid} updated profile address successfully.`);
+                    await mainAppContext.createActivityLog?.(`${cid}} updated profile address successfully.`);
                 } catch (logErr) {
                     console.error("MyProfile: createActivityLog failed", logErr);
                 }

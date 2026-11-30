@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './MySubscriptions.css'
 import { Label } from '../../../shared/basic/label/Label.tsx'
 import { CardLayout, ICardLayoutField } from './cardlayout/CardLayout.tsx'
-import { FnConvertDateToUtcOrUtcToDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToDate.ts'
+import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate.ts'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks.ts'
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks.ts'
 import { ISubDoc, IVssDownloadDoc, useSubs, useSubDownloads, useActivities } from '@n20a/libfsdb'
@@ -63,7 +63,7 @@ const toDateString = (value: unknown): string => {
 const formatSubDate = (value: unknown): string => {
     const d = parseToDate(value);
     if (!d) return '';
-    return FnConvertDateToUtcOrUtcToDate(d.toISOString(), false, false) || d.toLocaleDateString();
+    return FnConvertDateToUtcOrUtcToLocalDate(d.toISOString(), false, false) || d.toLocaleDateString();
 };
 
 /* Helper to check whether a subscription license has expired. */
@@ -85,7 +85,7 @@ const normalizeSub = (sub: Record<string, any>): ISubDoc => {
     const startDateRaw = toDateString(sub.startdate ?? sub.StartDate ?? sub.datecreated);
     const endDateRaw = toDateString(sub.enddate ?? sub.EndDate);
     const status = String(sub.status ?? sub.Status ?? '').trim();
-    const purchaser = String(sub.purchaser ?? sub.Purchaser ?? '').trim();
+    const buyer = String(sub.buyer ?? sub.Buyer ?? '').trim();
     const orderid = String(sub.orderid ?? sub.OrderID ?? '').trim();
     const bid = String(sub.bid ?? '').trim();
     const cid = String(sub.cid ?? '').trim();
@@ -103,7 +103,7 @@ const normalizeSub = (sub: Record<string, any>): ISubDoc => {
         orderid,
         monitorupdated,
         monitor,
-        purchaser,
+        buyer,
         subsid,
         product,
         productkey,
@@ -150,7 +150,7 @@ const getStatusStyle = (statusStr: string, isExpired: boolean): { text: string; 
  *   Right: Start Date: <StartDate>   End Date: <EndDate>
  * Bottom Detail row (space-between):
  *   Left:  Order ID: <OrderID>
- *   Right: Purchaser: <Purchaser>
+ *   Right: Buyer: <Buyer>
  */
 const getLicenseFields = (sub: ISubDoc): ICardLayoutField[] => {
     const isExpired = isSubscriptionExpired(sub.enddate);
@@ -192,8 +192,8 @@ const getLicenseFields = (sub: ISubDoc): ICardLayoutField[] => {
             Row: "space-between",
         },
         {
-            Name: "Purchaser",
-            Value: sub.purchaser || 'N/A',
+            Name: "Buyer",
+            Value: sub.buyer || 'N/A',
             Group: "sub-info-row",
             Row: "space-between",
         },
@@ -452,7 +452,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                 orderid: String(matching.orderid || ''),
                 monitorupdated: String(matching.monitorupdated || ''),
                 monitor: Boolean(matching.monitor),
-                purchaser: String(matching.purchaser || ''),
+                buyer: String(matching.buyer || ''),
                 subsid: String(matching.subsid || query),
                 product: String(matching.product || matching.ProductName || ''),
                 status: String(matching.status || 'active'),
@@ -844,10 +844,10 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                             readOnly={true}
                         />
                         <EditTextControl
-                            id="purchaser"
-                            name="purchaser"
-                            label="Purchaser"
-                            value={foundSub?.purchaser ?? ''}
+                            id="buyer"
+                            name="buyer"
+                            label="Buyer"
+                            value={foundSub?.buyer ?? ''}
                             disabled={true}
                             readOnly={true}
                         />

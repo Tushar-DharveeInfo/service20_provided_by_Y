@@ -12,7 +12,7 @@ import { ActionImage } from '../../../shared/basic/actionimage/ActionImage'
 import { BasicGrid } from '../../../shared/tablegrid/BasicGrid'
 import type { IBasicGridColDef } from '../../../shared/allinterface/tablegrid/IBasicGrid'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks'
-import { FnConvertDateToUtcOrUtcToDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToDate'
+import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate'
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable'
 import { PopupFilterForm } from '../../../shared/searchfilter/popupfilterform/PopupFilterForm'
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer'
@@ -38,7 +38,7 @@ function formatActivityDate(value: unknown): string {
         return '';
     }
     if (typeof value === 'string') {
-        return FnConvertDateToUtcOrUtcToDate(value, false, true) || value;
+        return FnConvertDateToUtcOrUtcToLocalDate(value, false, true) || value;
     }
     if (typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: () => Date }).toDate === 'function') {
         return (value as { toDate: () => Date }).toDate().toLocaleString();
@@ -95,12 +95,12 @@ function parseFilterDateBoundary(raw: string, isEndOfDay: boolean): number | nul
     try {
         let utcIsoString = '';
         if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(str)) {
-            const localFormatted = FnConvertDateToUtcOrUtcToDate(str, false, false);
+            const localFormatted = FnConvertDateToUtcOrUtcToLocalDate(str, false, false);
             if (localFormatted) {
-                utcIsoString = FnConvertDateToUtcOrUtcToDate(localFormatted, true, true);
+                utcIsoString = FnConvertDateToUtcOrUtcToLocalDate(localFormatted, true, true);
             }
         } else {
-            utcIsoString = FnConvertDateToUtcOrUtcToDate(str, true, true);
+            utcIsoString = FnConvertDateToUtcOrUtcToLocalDate(str, true, true);
         }
 
         if (utcIsoString) {
@@ -115,7 +115,7 @@ function parseFilterDateBoundary(raw: string, isEndOfDay: boolean): number | nul
             }
         }
     } catch (err) {
-        console.error('Error in parseFilterDateBoundary using FnConvertDateToUtcOrUtcToDate:', err);
+        console.error('Error in parseFilterDateBoundary using FnConvertDateToUtcOrUtcToLocalDate:', err);
     }
 
     const d = new Date(str);

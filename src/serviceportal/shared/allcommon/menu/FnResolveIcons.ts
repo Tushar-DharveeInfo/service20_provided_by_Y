@@ -1,6 +1,6 @@
 /**
  * Icon resolver for service menus.
- * Imports only icons needed for Labels in feature.json (+ small shared/fallback set).
+ * Imports only icons needed for Labels in features.json (+ small shared/fallback set).
  */
 
 import { getfeaturesData } from "../../context/contextandprovider/MainApp";
@@ -16,7 +16,7 @@ import {
     ThreeD24x24,
     EntityvsTable24x24,
 
-    // feature.json Labels that have matching libicon exports
+    // features.json Labels that have matching libicon exports
     Signout24x24,
     Help24x24,
     Theme24x24,
@@ -103,6 +103,7 @@ import {
     WallMountBox24x24,
     Watermark24x24,
     Workstation24x24,
+    User24x24,
 } from "@n20a/libicon";
 
 import type { ComponentType } from "react";
@@ -113,7 +114,7 @@ type IconMap = Record<string, ComponentType<any>>;
 const toFeatureIconKey = (label: string): string =>
     `${label.replace(/[^0-9A-Za-z_-]/g, "")}24x24`;
 
-/** Icons that exist in @n20a/libicon for feature.json Labels. */
+/** Icons that exist in @n20a/libicon for features.json Labels. */
 const featureIconMap: IconMap = {
     Signout24x24,
     Help24x24,
@@ -206,6 +207,7 @@ const featureIconMap: IconMap = {
     WallMountBox24x24,
     Watermark24x24,
     Workstation24x24,
+    User24x24,
 };
 
 /** Shared icons used by tree/submenu aliases and Settings. */

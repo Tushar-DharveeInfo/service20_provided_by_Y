@@ -1,4 +1,4 @@
-import { IDownloadCart } from "@n20a/libcart";
+import { IDownloadCart } from "../../buy/cart/DownloadCartPane"
 import { ITreeNode } from "../../../shared/allinterface/tree/ITreeControl"; 
 
 /* DeviceModel component props and shared type definitions. */

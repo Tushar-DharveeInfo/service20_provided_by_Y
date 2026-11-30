@@ -14,6 +14,7 @@ const REPORT_LAYOUT_FILE = 'reportlayout.json';
 const ORDER_FORM_FILE = 'OrderForm.json';
 const PROFORMA_INVOICE_FILE = 'ProformaInvoice.json';
 const QUOTE_FORM_FILE = 'QuoteForm.json';
+const CART_FORM_FILE = 'CartForm.json';
 
 const ORDER_FORM = ORDER_FORM_FILE;
 const PROFORMA_INVOICE = PROFORMA_INVOICE_FILE;
@@ -82,6 +83,11 @@ function ResourceProvider({ children }: IAppContextWrapper) {
     const [quoteFormJson, setQuoteFormJson] = useState<unknown>();
     const quoteFormJsonRef = useRef<unknown>(quoteFormJson);
     quoteFormJsonRef.current = quoteFormJson;
+
+    // 8. Cart Form
+    const [cartFormJson, setCartFormJson] = useState<unknown>();
+    const cartFormJsonRef = useRef<unknown>(cartFormJson);
+    cartFormJsonRef.current = cartFormJson;
 
     // In-flight request tracking to deduplicate concurrent requests
     const inFlightRequests = useRef<Record<string, Promise<unknown> | undefined>>({});
@@ -192,6 +198,11 @@ function ResourceProvider({ children }: IAppContextWrapper) {
         return loadResource(getTemplatePath(QUOTE_FORM_FILE), setQuoteFormJson, quoteFormJsonRef, refresh);
     }, [loadResource]);
 
+    // 8. Cart Form function
+    const getCartForm = useCallback((refresh?: boolean) => {
+        return loadResource(getTemplatePath(CART_FORM_FILE), setCartFormJson, cartFormJsonRef, refresh);
+    }, [loadResource]);
+
     const providers: IResource = useMemo(() => ({
         // Common Loading
         loading,
@@ -229,7 +240,12 @@ function ResourceProvider({ children }: IAppContextWrapper) {
         // Quote Form
         quoteFormJson,
         setQuoteFormJson,
-        getQuoteForm
+        getQuoteForm,
+
+        // Cart Form
+        cartFormJson,
+        setCartFormJson,
+        getCartForm
     }), [
         loading,
         chartApiJson,
@@ -245,7 +261,9 @@ function ResourceProvider({ children }: IAppContextWrapper) {
         proformaInvoiceJson,
         getProformaInvoice,
         quoteFormJson,
-        getQuoteForm
+        getQuoteForm,
+        cartFormJson,
+        getCartForm
     ]);
 
     return (

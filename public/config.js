@@ -1,5 +1,5 @@
 window.appSettings = {
-  TENANT_NICKNAME: 'netzoom-uhjpe',
+  TENANT_NICKNAME: 'n-netzoomcom-47jrj',
   TENANT_DISPLAY_NAME: 'NetZoom',
   AUTH_TYPE: 'fb',
   API_AT: 'n20api',
@@ -12,6 +12,7 @@ window.appSettings = {
   FIREBASE_PROJECT_ID: 'n20-fb-01',
   FIREBASE_APP_ID: '1:608261150760:web:6d7e0eb75515a000657d1d',
   FIREBASE_BUCKET: 'n20-bucket-01',
+  FIREBASE_SMBASEFOLDER: 'sm',
   FIREBASE_LIBFOLDER: 'libfolder-01',
   FIREBASE_VSSFOLDER: 'vssfolder-01',
   FIREBASE_FSDB: 'default',

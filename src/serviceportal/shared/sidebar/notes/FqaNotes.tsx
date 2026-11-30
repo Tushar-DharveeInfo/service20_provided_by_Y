@@ -9,7 +9,7 @@ import { useMainAppContext } from '../../context/hooks/MainAppHooks'
 import './FqaNotes.css'
 import '@n20a/libavnotes/style.css'
 import { FilterKeywordControl } from '../../searchfilter/filterkeywordcontrol/FilterKeywordControl';
-import { FnConvertDateToUtcOrUtcToDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToDate'
+import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate'
 import { FnGetSessionVariableFromStorage } from '../../allcommon/basic/FnGetSessionVariableFromStorage'
 import { FnHandleAPIResponse } from '../../allcommon/basic/FnHandleAPIResponse'
 import { FnConvertBase64Blob } from '../../allcommon/sidebar/FnConvertBase64Blob'
@@ -77,7 +77,22 @@ const FqaNotes = (props: IFqaNotes) => {
 	const sessionContext = useSessionContext();
 	const mainAppContext = useMainAppContext();
 
-	const isHideAVNotes = false
+	const isHideAVNotes = useMemo(() => {
+		const avNotesRecord = mainAppContext?.apRecords?.find(
+			(item) =>
+				item?.Name?.toLowerCase() === "avnotes" ||
+				item?._AP?.toLowerCase() === "avnotes"
+		);
+		if (!avNotesRecord) return false;
+		const value =
+			avNotesRecord.Value !== undefined &&
+				avNotesRecord.Value !== null &&
+				avNotesRecord.Value !== ""
+				? avNotesRecord.Value
+				: avNotesRecord.DefaultAPValue;
+		const strValue = String(value ?? "").trim().toLowerCase();
+		return strValue === "1" || strValue === "true";
+	}, [mainAppContext?.apRecords]);
 
 
 	const deleteImage: IImage = {
@@ -566,7 +581,7 @@ const FqaNotes = (props: IFqaNotes) => {
 											disabled={false}
 											handleMouse={() => handleDelete(item)} />
 										<div className='nz-note-date'>
-											<Label uniqueName='date' label={`${FnConvertDateToUtcOrUtcToDate(item.LastUpdated, false, true)}`} />
+											<Label uniqueName='date' label={`${FnConvertDateToUtcOrUtcToLocalDate(item.LastUpdated, false, true)}`} />
 										</div>
 										<div className='nz-note-user'>
 											<Label uniqueName='user' label={`${item.UserName}`} />

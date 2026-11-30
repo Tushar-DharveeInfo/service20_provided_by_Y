@@ -3,7 +3,7 @@ import type { IQueryDocumentsRequest, IFirestoreQueryResult } from '@n20a/libfsd
 /*
 //example record for array
 export interface ISubDoc {
-  purchaser: string;
+  buyer: string;
   subsid: string;
   product: string;
   productkey: string;
