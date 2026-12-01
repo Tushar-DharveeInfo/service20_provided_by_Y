@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useBusinessTickets, type ITicketDoc } from "@n20a/libfsdb";
+import { useBusinessTickets, useContacts, type IContactDoc, type ITicketDoc } from "@n20a/libfsdb";
 import { IAppContextWrapper } from "../allinterface/IAppContextWrapper";
 import { IServiceData, IServiceSelection, ITicketFilterValues } from "../allinterface/IServiceData";
 import { useMainAppContext } from "../hooks/MainAppHooks";
@@ -79,6 +79,10 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
     const [isTicketsLoaded, setIsTicketsLoaded] = useState(false);
     const [isTicketsLoading, setIsTicketsLoading] = useState(false);
     const [ticketsError, setTicketsError] = useState<string | null>(null);
+    const [contacts, setContacts] = useState<IContactDoc[]>([]);
+    const [isContactsLoaded, setIsContactsLoaded] = useState(false);
+    const [isContactsLoading, setIsContactsLoading] = useState(false);
+    const [contactsError, setContactsError] = useState<string | null>(null);
 
     ////////////////////////////////////////////load eqid vs stencils
     const [eqidVsStencils, setEqidVsStencils] = useState<IEqidVsStencils>([]);
@@ -106,6 +110,12 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
     // console.log("Y-in ServiceDataProvider - Retrieved from authSession - Current bid:", bid, "cid:", cid);
 
     const { getTickets } = useBusinessTickets(bid);
+    const { getContacts } = useContacts(bid);
+    const {
+        getBidContactsCache,
+        setBidContactsCache,
+        PopulateContactsForOrderProcessing,
+    } = mainAppContext;
 
     const selectionKeyRef = useRef(selectionCacheKey({}));
 
@@ -124,7 +134,12 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
         setIsTicketsLoading(false);
         setTickets([]);
         setTicketsError(null);
-    }, []);
+        const cachedContacts = nextSelection.bid ? getBidContactsCache(nextSelection.bid) : [];
+        setContacts(cachedContacts);
+        setIsContactsLoaded(cachedContacts.length > 0);
+        setIsContactsLoading(false);
+        setContactsError(null);
+    }, [getBidContactsCache]);
 
     useEffect(() => {
 
@@ -171,6 +186,55 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
         };
     }, [bid, cid, getTickets, mainAppContext.authSession]);
 
+    useEffect(() => {
+        if (!bid) {
+            if (mainAppContext.authSession) {
+                setContacts([]);
+                setContactsError(null);
+                setIsContactsLoaded(true);
+                setIsContactsLoading(false);
+            }
+            return;
+        }
+
+        let cancelled = false;
+        const cached = getBidContactsCache(bid);
+        if (cached.length > 0) {
+            setContacts(cached);
+            setIsContactsLoaded(true);
+            PopulateContactsForOrderProcessing?.({ contacts: cached, userBid: bid });
+        } else {
+            setIsContactsLoaded(false);
+        }
+        setIsContactsLoading(true);
+        setContactsError(null);
+
+        void getContacts().then((rows) => {
+            if (cancelled) {
+                return;
+            }
+            if (rows == null) {
+                if (cached.length === 0) {
+                    setContacts([]);
+                }
+                setContactsError("Failed to load contacts");
+                PopulateContactsForOrderProcessing?.({ contacts: cached, userBid: bid });
+            } else {
+                const contactRows = rows as unknown as IContactDoc[];
+                setContacts(contactRows);
+                setBidContactsCache(bid, contactRows);
+                setContactsError(null);
+                PopulateContactsForOrderProcessing?.({ contacts: contactRows, userBid: bid });
+            }
+            setIsContactsLoaded(true);
+            setIsContactsLoading(false);
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [bid, getContacts, getBidContactsCache, setBidContactsCache, PopulateContactsForOrderProcessing, mainAppContext.authSession]);
+
     const updateTickets = useCallback((records: ITicketDoc[]) => {
         setTickets(records);
         setIsTicketsLoaded(true);
@@ -215,6 +279,57 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
         }
     }, [bid, cid, getTickets]);
 
+    const updateContacts = useCallback((records: IContactDoc[]) => {
+        const list = Array.isArray(records) ? records : [];
+        setContacts(list);
+        if (bid) {
+            setBidContactsCache(bid, list);
+            PopulateContactsForOrderProcessing?.({ contacts: list, userBid: bid });
+        }
+        setIsContactsLoaded(true);
+        setIsContactsLoading(false);
+        setContactsError(null);
+    }, [bid, setBidContactsCache, PopulateContactsForOrderProcessing]);
+
+    const reloadContacts = useCallback(async (): Promise<IContactDoc[]> => {
+        if (!bid) {
+            setContacts([]);
+            setContactsError(null);
+            setIsContactsLoaded(true);
+            setIsContactsLoading(false);
+            return [];
+        }
+
+        setIsContactsLoading(true);
+        setContactsError(null);
+
+        try {
+            const rows = await getContacts();
+            if (rows == null) {
+                const cached = getBidContactsCache(bid);
+                setContacts(cached);
+                setContactsError("Failed to load contacts");
+                PopulateContactsForOrderProcessing?.({ contacts: cached, userBid: bid });
+                return cached;
+            } else {
+                const contactRows = rows as unknown as IContactDoc[];
+                setContacts(contactRows);
+                setBidContactsCache(bid, contactRows);
+                setContactsError(null);
+                PopulateContactsForOrderProcessing?.({ contacts: contactRows, userBid: bid });
+                return contactRows;
+            }
+        } catch (error: any) {
+            setContactsError(error?.message || "Failed to load contacts");
+            const cached = getBidContactsCache(bid);
+            PopulateContactsForOrderProcessing?.({ contacts: cached, userBid: bid });
+            return cached;
+        } finally {
+            setIsContactsLoaded(true);
+            setIsContactsLoading(false);
+        }
+    }, [bid, getContacts, getBidContactsCache, setBidContactsCache, PopulateContactsForOrderProcessing]);
+
     const getStencilName = useCallback((EQID: string): string | null => {
         //   console.log("Y-ServiceData: Getting stencil name for EQID:", EQID);
         try {
@@ -242,11 +357,17 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
         isTicketsLoaded,
         isTicketsLoading,
         ticketsError,
+        contacts,
+        isContactsLoaded,
+        isContactsLoading,
+        contactsError,
         filterJson,
         setBidCid,
         setFilterJson: setFilterJsonValue,
         updateTickets,
         reloadTickets,
+        updateContacts,
+        reloadContacts,
         getStencilName,
     }), [
         selection,
@@ -254,11 +375,17 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
         isTicketsLoaded,
         isTicketsLoading,
         ticketsError,
+        contacts,
+        isContactsLoaded,
+        isContactsLoading,
+        contactsError,
         filterJson,
         setBidCid,
         setFilterJsonValue,
         updateTickets,
         reloadTickets,
+        updateContacts,
+        reloadContacts,
         getStencilName,
     ]);
 

@@ -9,7 +9,7 @@ import { useMainAppContext } from '../../context/hooks/MainAppHooks'
 import './FqaNotes.css'
 import '@n20a/libavnotes/style.css'
 import { FilterKeywordControl } from '../../searchfilter/filterkeywordcontrol/FilterKeywordControl';
-import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate'
+import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn'
 import { FnGetSessionVariableFromStorage } from '../../allcommon/basic/FnGetSessionVariableFromStorage'
 import { FnHandleAPIResponse } from '../../allcommon/basic/FnHandleAPIResponse'
 import { FnConvertBase64Blob } from '../../allcommon/sidebar/FnConvertBase64Blob'
@@ -581,7 +581,7 @@ const FqaNotes = (props: IFqaNotes) => {
 											disabled={false}
 											handleMouse={() => handleDelete(item)} />
 										<div className='nz-note-date'>
-											<Label uniqueName='date' label={`${FnConvertDateToUtcOrUtcToLocalDate(item.LastUpdated, false, true)}`} />
+											<Label uniqueName='date' label={`${FnConvertDateToUtcOrUtcToLocalDate(mainAppContext.appDateFormat, item.LastUpdated, false, true)}`} />
 										</div>
 										<div className='nz-note-user'>
 											<Label uniqueName='user' label={`${item.UserName}`} />

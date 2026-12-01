@@ -1,5 +1,5 @@
 
-import { IVssDownloadDoc } from "@n20a/libfsdb";
+import { IContactDoc, IVssDownloadDoc } from "@n20a/libfsdb";
 import type { IAxiosInterceptorDeps } from "@n20a/libaxios";
 import { IDeploymentEnv } from "../../../shared/allinterface/IApiResponse";
 
@@ -73,6 +73,14 @@ interface IAp {
     apValue: string; //value for the application parameter like 7.25 in percent
 }
 
+interface IOrderProcessingContacts {
+    fromsales: IContactDoc;
+    fromsupport: IContactDoc;
+    contact: IContactDoc;
+    billto: IContactDoc;
+    shipto: IContactDoc;
+}
+
 interface IMainApp {
     featureRecords: IFeatureItem[];
     setFeatureRecords: React.Dispatch<React.SetStateAction<IFeatureItem[]>>;
@@ -112,6 +120,24 @@ interface IMainApp {
     deps: IAxiosInterceptorDeps;
 
     firebaseIdToken: string | null;
+
+    appDateFormat: string;
+    setAppDateFormat: React.Dispatch<React.SetStateAction<string>>;
+
+    contactsCache: Record<string, IContactDoc[]>;
+    getBidContactsCache: (bid: string) => IContactDoc[];
+    setBidContactsCache: (bid: string, contacts: IContactDoc[]) => void;
+    clearContactsCache: (bid?: string) => void;
+
+    OrderProcessingContacts: IOrderProcessingContacts;
+    PopulateContactsForOrderProcessing: (overrides?: {
+        contactCid?: string;
+        billtoCid?: string;
+        shiptoCid?: string;
+        tenantBid?: string;
+        userBid?: string;
+        contacts?: IContactDoc[];
+    }) => IOrderProcessingContacts;
 }
 
 export type {
@@ -119,5 +145,6 @@ export type {
     IFeatureItem,
     IFeatureForHelp,
     IUserAuthSession,
-    IAp
+    IAp,
+    IOrderProcessingContacts
 };

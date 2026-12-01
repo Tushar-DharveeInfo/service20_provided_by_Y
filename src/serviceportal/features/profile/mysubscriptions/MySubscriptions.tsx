@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './MySubscriptions.css'
 import { Label } from '../../../shared/basic/label/Label.tsx'
 import { CardLayout, ICardLayoutField } from './cardlayout/CardLayout.tsx'
-import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate.ts'
+import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks.ts'
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks.ts'
 import { ISubDoc, IVssDownloadDoc, useSubs, useSubDownloads, useActivities } from '@n20a/libfsdb'
@@ -60,10 +60,10 @@ const toDateString = (value: unknown): string => {
     return d ? d.toISOString() : '';
 };
 
-const formatSubDate = (value: unknown): string => {
+const formatSubDate = (value: unknown, dateFormat: string = 'MM/dd/yyyy'): string => {
     const d = parseToDate(value);
     if (!d) return '';
-    return FnConvertDateToUtcOrUtcToLocalDate(d.toISOString(), false, false) || d.toLocaleDateString();
+    return FnConvertDateToUtcOrUtcToLocalDate(dateFormat, d.toISOString(), false, false) || d.toLocaleDateString();
 };
 
 /* Helper to check whether a subscription license has expired. */
@@ -152,7 +152,7 @@ const getStatusStyle = (statusStr: string, isExpired: boolean): { text: string; 
  *   Left:  Order ID: <OrderID>
  *   Right: Buyer: <Buyer>
  */
-const getLicenseFields = (sub: ISubDoc): ICardLayoutField[] => {
+const getLicenseFields = (sub: ISubDoc, dateFormat: string = 'MM/dd/yyyy'): ICardLayoutField[] => {
     const isExpired = isSubscriptionExpired(sub.enddate);
     const { text: statusText, color: statusColor } = getStatusStyle(sub.status || '', isExpired);
 
@@ -164,7 +164,7 @@ const getLicenseFields = (sub: ISubDoc): ICardLayoutField[] => {
         </span>
     );
 
-    const datesStr = `Start Date: ${formatSubDate(sub.startdate) || 'N/A'}   End Date: ${formatSubDate(sub.enddate) || 'N/A'}`;
+    const datesStr = `Start Date: ${formatSubDate(sub.startdate, dateFormat) || 'N/A'}   End Date: ${formatSubDate(sub.enddate, dateFormat) || 'N/A'}`;
 
     return [
         {
@@ -327,10 +327,10 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                 return timeA - timeB;
             },
             cellRenderer: (params: ICellRendererParams) => (
-                <span>{params.value ? formatSubDate(params.value) || String(params.value) : ''}</span>
+                <span>{params.value ? formatSubDate(params.value, mainAppContext.appDateFormat) || String(params.value) : ''}</span>
             ),
         },
-    ], []);
+    ], [mainAppContext.appDateFormat]);
 
     const handleDownloadDownloadsExcel = useCallback(() => {
         const rows: (string | number)[][] = [
@@ -340,7 +340,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
             rows.push([
                 String(row.eqid || ''),
                 String(row.filename || ''),
-                formatSubDate(row.dateused) || String(row.dateused || ''),
+                formatSubDate(row.dateused, mainAppContext.appDateFormat) || String(row.dateused || ''),
             ]);
         });
 
@@ -358,7 +358,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
         } catch (error) {
             console.error('MySubscriptions: failed to export downloads Excel', error);
         }
-    }, [effectiveDownloads, selectedLicenseId]);
+    }, [effectiveDownloads, selectedLicenseId, mainAppContext.appDateFormat]);
 
     // SMDB hook from @n20a/libfsdb to manage subscriptions for current user
     const { subs, loading, error, getSubs, createSub, updateSub, deleteSub } = useSubs(bid);
@@ -666,7 +666,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                         uniqueName={`${mySubscriptionsProps.uniqueName}-${sub.subsid}`}
                         featureId={mySubscriptionsProps.featureId}
                         data={sub}
-                        fields={getLicenseFields(sub)}
+                        fields={getLicenseFields(sub, mainAppContext.appDateFormat)}
                         className={`nz-my-subscriptions-card ${isExpired ? 'nz-my-subscriptions-card-expired' : ''}`.trim()}
                         isSelected={selectedLicenseId === sub.subsid}
                         hideRightMouseMenu={true}
@@ -855,7 +855,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                             id="startdate"
                             name="startdate"
                             label="Start Date"
-                            value={foundSub?.startdate ? formatSubDate(foundSub.startdate) : ''}
+                            value={foundSub?.startdate ? formatSubDate(foundSub.startdate, mainAppContext.appDateFormat) : ''}
                             disabled={true}
                             readOnly={true}
                         />
@@ -863,7 +863,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                             id="enddate"
                             name="enddate"
                             label="End Date"
-                            value={foundSub?.enddate ? formatSubDate(foundSub.enddate) : ''}
+                            value={foundSub?.enddate ? formatSubDate(foundSub.enddate, mainAppContext.appDateFormat) : ''}
                             disabled={true}
                             readOnly={true}
                         />

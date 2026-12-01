@@ -12,7 +12,7 @@ import { ActionImage } from '../../../shared/basic/actionimage/ActionImage'
 import { BasicGrid } from '../../../shared/tablegrid/BasicGrid'
 import type { IBasicGridColDef } from '../../../shared/allinterface/tablegrid/IBasicGrid'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks'
-import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate'
+import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn'
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable'
 import { PopupFilterForm } from '../../../shared/searchfilter/popupfilterform/PopupFilterForm'
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer'
@@ -33,12 +33,12 @@ interface IActivitiesFilter {
     message?: string;
 }
 
-function formatActivityDate(value: unknown): string {
+function formatActivityDate(value: unknown, dateFormat: string = 'MM/dd/yyyy'): string {
     if (value == null || value === '') {
         return '';
     }
     if (typeof value === 'string') {
-        return FnConvertDateToUtcOrUtcToLocalDate(value, false, true) || value;
+        return FnConvertDateToUtcOrUtcToLocalDate(dateFormat, value, false, true) || value;
     }
     if (typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: () => Date }).toDate === 'function') {
         return (value as { toDate: () => Date }).toDate().toLocaleString();
@@ -88,19 +88,19 @@ function parseActivityDate(value: unknown, row?: Record<string, unknown>): numbe
 /**
  * Parse a filter date string to start or end of that calendar day (local time timestamp).
  */
-function parseFilterDateBoundary(raw: string, isEndOfDay: boolean): number | null {
+function parseFilterDateBoundary(raw: string, isEndOfDay: boolean, dateFormat: string = 'MM/dd/yyyy'): number | null {
     if (!raw?.trim()) return null;
     const str = raw.trim();
 
     try {
         let utcIsoString = '';
         if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(str)) {
-            const localFormatted = FnConvertDateToUtcOrUtcToLocalDate(str, false, false);
+            const localFormatted = FnConvertDateToUtcOrUtcToLocalDate(dateFormat, str, false, false);
             if (localFormatted) {
-                utcIsoString = FnConvertDateToUtcOrUtcToLocalDate(localFormatted, true, true);
+                utcIsoString = FnConvertDateToUtcOrUtcToLocalDate(dateFormat, localFormatted, true, true);
             }
         } else {
-            utcIsoString = FnConvertDateToUtcOrUtcToLocalDate(str, true, true);
+            utcIsoString = FnConvertDateToUtcOrUtcToLocalDate(dateFormat, str, true, true);
         }
 
         if (utcIsoString) {
@@ -369,7 +369,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
                 return timeA - timeB;
             },
             cellRenderer: (params: ICellRendererParams) => (
-                <span>{formatActivityDate(params.value)}</span>
+                <span>{formatActivityDate(params.value, mainAppContext.appDateFormat)}</span>
             ),
         },
         {
@@ -380,7 +380,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             resizable: true,
             sortable: myActivitiesProps.allowSort ?? true,
         },
-    ], [myActivitiesProps.allowSort]);
+    ], [myActivitiesProps.allowSort, mainAppContext.appDateFormat]);
 
     const allFilteredRows = useMemo(() => {
         if (!activities?.length) return [];
@@ -390,8 +390,8 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         const hasEndDate = Boolean(appliedFilter.endDate?.trim());
 
         if (hasStartDate || hasEndDate) {
-            const startTs = hasStartDate ? parseFilterDateBoundary(appliedFilter.startDate!.trim(), false) : null;
-            const endTs = hasEndDate ? parseFilterDateBoundary(appliedFilter.endDate!.trim(), true) : null;
+            const startTs = hasStartDate ? parseFilterDateBoundary(appliedFilter.startDate!.trim(), false, mainAppContext.appDateFormat) : null;
+            const endTs = hasEndDate ? parseFilterDateBoundary(appliedFilter.endDate!.trim(), true, mainAppContext.appDateFormat) : null;
 
             list = list.filter((row) => {
                 const ts = parseActivityDate(row.datecreated, row as Record<string, unknown>);
@@ -415,7 +415,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             const timeB = parseActivityDate(b?.datecreated, b as Record<string, unknown>);
             return timeB - timeA; // Descending: newest record on top
         });
-    }, [activities, appliedFilter]);
+    }, [activities, appliedFilter, mainAppContext.appDateFormat]);
 
     // Slice to display max 500 records on grid
     const rowData = useMemo(() => {
@@ -431,13 +431,13 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         if (api) {
             api.forEachNodeAfterFilterAndSort((node) => {
                 if (node.group) return;
-                const dateVal = formatActivityDate(node.data?.datecreated);
+                const dateVal = formatActivityDate(node.data?.datecreated, mainAppContext.appDateFormat);
                 const msgVal = node.data?.message != null ? String(node.data.message) : '';
                 rows.push([dateVal, msgVal]);
             });
         } else if (rowData.length > 0) {
             rowData.forEach((row) => {
-                const dateVal = formatActivityDate(row.datecreated);
+                const dateVal = formatActivityDate(row.datecreated, mainAppContext.appDateFormat);
                 const msgVal = row.message != null ? String(row.message) : '';
                 rows.push([dateVal, msgVal]);
             });
@@ -461,7 +461,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             console.error('MyActivities: failed to export Excel', error);
             myActivitiesProps.handleShowUserMessage?.('Unable to export activities. Please try again.');
         }
-    }, [rowData, myActivitiesProps]);
+    }, [rowData, myActivitiesProps, mainAppContext.appDateFormat]);
 
     const handleApplyFilter = useCallback((_filterDataJson: string, parsedData: Record<string, unknown>) => {
         const merged = { ...latestFilterValuesRef.current, ...parsedData };
@@ -473,8 +473,8 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
 
         let list = activities ? [...activities] : [];
         if (startDate || endDate) {
-            const startTs = startDate ? parseFilterDateBoundary(startDate, false) : null;
-            const endTs = endDate ? parseFilterDateBoundary(endDate, true) : null;
+            const startTs = startDate ? parseFilterDateBoundary(startDate, false, mainAppContext.appDateFormat) : null;
+            const endTs = endDate ? parseFilterDateBoundary(endDate, true, mainAppContext.appDateFormat) : null;
 
             list = list.filter((row) => {
                 const ts = parseActivityDate(row.datecreated, row as Record<string, unknown>);
@@ -496,7 +496,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             setPopupMessage("More than 500 records exist. Please use filter to refine your search.");
             setIsPopupOpen(true);
         }
-    }, [activities]);
+    }, [activities, mainAppContext.appDateFormat]);
 
     const showGrid = !loading && !error && rowData.length > 0;
 

@@ -1,13 +1,14 @@
-import { createContext, useEffect, useMemo, useState, useCallback } from "react";
-import { IFeatureForHelp, IFeatureItem, IMainApp, IUserAuthSession, IAp } from "../allinterface/IMainApp";
+import { createContext, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { IFeatureForHelp, IFeatureItem, IMainApp, IUserAuthSession, IAp, IOrderProcessingContacts } from "../allinterface/IMainApp";
 import { IAppContextWrapper } from "../allinterface/IAppContextWrapper";
-import { useActivities, useFileDownload, useSubs } from "@n20a/libfsdb";
+import { useActivities, useFileDownload, useSubs, type IContactDoc } from "@n20a/libfsdb";
 
 import { LoadJson } from "../../../shared/allcommon/LoadJson";
-import {type IVssDownloadDoc } from '@n20a/libfsdb'; 
+import { type IVssDownloadDoc } from '@n20a/libfsdb';
 import { IDeploymentEnv } from "../../../shared/allinterface/IApiResponse";
-import { useFirebaseIdToken} from '@n20a/libfsdb';
+import { useFirebaseIdToken } from '@n20a/libfsdb';
 import type { IAxiosInterceptorDeps } from '@n20a/libaxios';
+import { FnMapToContactDoc } from "../../allcommon/FnMapToContactDoc";
 
 let featuresData: IFeatureItem[] | null = null;
 let deploymentVarData: IDeploymentEnv[] | null = null;
@@ -25,22 +26,67 @@ function MainAppProvider({ children }: IAppContextWrapper) {
     const [ap, setAp] = useState<IAp[]>();
     const [distinctProductKeys, setDistinctProductKeys] = useState<string[]>([]);
     const [firebaseIdToken, setFirebaseIdToken] = useState<string | null>(null);
+    const [appDateFormat, setAppDateFormat] = useState<string>("MM/dd/yyyy");
+    const [contactsCache, setContactsCache] = useState<Record<string, IContactDoc[]>>({});
+    const contactsCacheRef = useRef<Record<string, IContactDoc[]>>({});
+    const [fromsales, setFromsales] = useState<IContactDoc | undefined>();
+    const [fromsupport, setFromsupport] = useState<IContactDoc | undefined>();
+    const [contact, setContact] = useState<IContactDoc | undefined>();
+    const [billto, setBillto] = useState<IContactDoc | undefined>();
+    const [shipto, setShipto] = useState<IContactDoc | undefined>();
+
+    const getBidContactsCache = useCallback((targetBid: string): IContactDoc[] => {
+        const cleanBid = String(targetBid ?? "").trim();
+        if (!cleanBid) return [];
+        return contactsCacheRef.current[cleanBid] ?? [];
+    }, []);
+
+    const setBidContactsCache = useCallback((targetBid: string, contacts: IContactDoc[]): void => {
+        const cleanBid = String(targetBid ?? "").trim();
+        if (!cleanBid) return;
+        const list = Array.isArray(contacts) ? contacts : [];
+        const nextCache = { ...contactsCacheRef.current, [cleanBid]: list };
+        contactsCacheRef.current = nextCache;
+        setContactsCache(nextCache);
+    }, []);
+
+    const clearContactsCache = useCallback((targetBid?: string): void => {
+        if (targetBid) {
+            const cleanBid = String(targetBid).trim();
+            if (!cleanBid) return;
+            const nextCache = { ...contactsCacheRef.current };
+            delete nextCache[cleanBid];
+            contactsCacheRef.current = nextCache;
+            setContactsCache(nextCache);
+            return;
+        }
+        contactsCacheRef.current = {};
+        setContactsCache({});
+    }, []);
+
+    const OrderProcessingContacts = useMemo<IOrderProcessingContacts>(() => ({
+        fromsales: fromsales ?? ({} as IContactDoc),
+        fromsupport: fromsupport ?? ({} as IContactDoc),
+        contact: contact ?? ({} as IContactDoc),
+        billto: billto ?? ({} as IContactDoc),
+        shipto: shipto ?? ({} as IContactDoc),
+    }), [fromsales, fromsupport, contact, billto, shipto]);
 
     const fbToken = useFirebaseIdToken(); //set like this
     useEffect(() => {
         setFirebaseIdToken(fbToken);
     }, [fbToken]);
 
-     // Memoize Axios interceptor dependencies for authenticated requests
-  const deps = useMemo<IAxiosInterceptorDeps>(() => {
-    const cfg = (window as Window & { APP_CONFIG?: Record<string, string> }).APP_CONFIG ?? {};
-    return {
-      getBaseApiUrl: () => (cfg.CLOUDRUN_URL ?? 'http://localhost:8080'),
-      getSessionId: () => (firebaseIdToken ? `Bearer ${firebaseIdToken}` : null),
-      sessionHeaderName: 'Authorization',
-      defaultTimeoutMs: 30000,
-    };
-  }, [firebaseIdToken]);
+    // Memoize Axios interceptor dependencies for authenticated requests
+    const deps = useMemo<IAxiosInterceptorDeps>(() => {
+        const cfg = (window as Window & { APP_CONFIG?: Record<string, string> }).APP_CONFIG ?? {};
+        return {
+            getBaseApiUrl: () => (cfg.CLOUDRUN_URL ?? 'http://localhost:8080'),
+            getSessionId: () => (firebaseIdToken ? `Bearer ${firebaseIdToken}` : null),
+            sessionHeaderName: 'Authorization',
+            defaultTimeoutMs: 30000,
+        };
+    }, [firebaseIdToken]);
 
 
     // const folderName = authSession?.baseFolder ?? "";
@@ -52,14 +98,14 @@ function MainAppProvider({ children }: IAppContextWrapper) {
     //     setAp(apJson as unknown as IAp[]);
     // }, [apJson]);
 
-const folderName = authSession?.baseFolder ?? "";
+    const folderName = authSession?.baseFolder ?? "";
     const { downloadSingleFile } = useFileDownload();
 
     useEffect(() => {
         let cancelled = false;
 
         const loadApJson = async () => {
-            const filePath = `n20-bucket-01/sm/ap/apsm.json` 
+            const filePath = `n20-bucket-01/sm/ap/apsm.json`
             const apJson = await LoadJson(filePath, downloadSingleFile);
 
             if (!apJson || cancelled) return;
@@ -172,6 +218,148 @@ const folderName = authSession?.baseFolder ?? "";
         return ap?.find((item) => item.apName === apName)?.apValue;
     };
 
+    // -------------------------------------------------------------
+    // Order Processing Contacts
+    // -------------------------------------------------------------
+    const PopulateContactsForOrderProcessing = useCallback((overrides?: {
+        contactCid?: string;
+        billtoCid?: string;
+        shiptoCid?: string;
+        tenantBid?: string;
+        userBid?: string;
+        contacts?: IContactDoc[];
+    }): IOrderProcessingContacts => {
+        // 1. Tenant Shortname & Bid
+        const tenantShortName = String(
+            overrides?.tenantBid ||
+            authSession?.tenantNickname ||
+            ""
+        ).trim();
+        const tenantBid = tenantShortName || "bid_netzoom";
+
+        // 2. User Bid & Cid
+        const userBid = String(
+            overrides?.userBid ||
+            authSession?.bid ||
+            authSession?.tenantNickname ||
+            ""
+        ).trim();
+        const userCid = String(
+            overrides?.contactCid ||
+            authSession?.cid ||
+            authSession?.email ||
+            authSession?.username ||
+            ""
+        ).trim();
+
+        // 3. All available contacts pool (from context cache for userBid/tenantBid + optional overrides)
+        const allContactsPool: IContactDoc[] = [
+            ...(overrides?.contacts ?? []),
+            ...(userBid ? getBidContactsCache(userBid) : []),
+            ...(tenantBid && tenantBid !== userBid ? getBidContactsCache(tenantBid) : []),
+        ];
+
+        // 4. fromsales: using { bid: bid of tenant-shortname, cid: sales@netzoom.com }
+        const salesContact = allContactsPool.find((c) =>
+            (String(c.bid || "").toLowerCase() === tenantBid.toLowerCase() || !c.bid) &&
+            (String(c.cid || "").toLowerCase() === "sales@netzoom.com" ||
+                String(c.email || "").toLowerCase() === "sales@netzoom.com")
+        ) || allContactsPool.find((c) =>
+            String(c.cid || "").toLowerCase() === "sales@netzoom.com" ||
+            String(c.email || "").toLowerCase() === "sales@netzoom.com"
+        );
+        const resolvedFromsales: IContactDoc = salesContact ?? FnMapToContactDoc({
+            bid: tenantBid,
+            cid: "sales@netzoom.com",
+            cname: "NetZoom Sales",
+            email: "sales@netzoom.com",
+            contacttype: "sales",
+            status: "Active",
+            role: "Sales",
+        }, tenantBid);
+
+        // 5. fromsupport: using { bid: bid of tenant-shortname, cid: support@netzoom.com }
+        const supportContact = allContactsPool.find((c) =>
+            (String(c.bid || "").toLowerCase() === tenantBid.toLowerCase() || !c.bid) &&
+            (String(c.cid || "").toLowerCase() === "support@netzoom.com" ||
+                String(c.email || "").toLowerCase() === "support@netzoom.com")
+        ) || allContactsPool.find((c) =>
+            String(c.cid || "").toLowerCase() === "support@netzoom.com" ||
+            String(c.email || "").toLowerCase() === "support@netzoom.com"
+        );
+        const resolvedFromsupport: IContactDoc = supportContact ?? FnMapToContactDoc({
+            bid: tenantBid,
+            cid: "support@netzoom.com",
+            cname: "NetZoom Support",
+            email: "support@netzoom.com",
+            contacttype: "support",
+            status: "Active",
+            role: "Support",
+        }, tenantBid);
+
+        // 6. contact: using { bid: bid of login user, cid: <cid of login user> }
+        const foundUserContact = allContactsPool.find((c) => {
+            const matchBid = userBid ? String(c.bid || "").toLowerCase() === userBid.toLowerCase() : true;
+            const matchCid = userCid ? (
+                String(c.cid || "").toLowerCase() === userCid.toLowerCase() ||
+                String(c.email || "").toLowerCase() === userCid.toLowerCase()
+            ) : false;
+            return matchBid && matchCid;
+        }) || (userCid ? allContactsPool.find((c) =>
+            String(c.cid || "").toLowerCase() === userCid.toLowerCase() ||
+            String(c.email || "").toLowerCase() === userCid.toLowerCase()
+        ) : undefined);
+
+        const resolvedContact: IContactDoc = foundUserContact ?? FnMapToContactDoc({
+            bid: userBid,
+            cid: userCid || "contact_user",
+            cname: authSession?.displayName || authSession?.username || "Current User",
+            email: authSession?.email || userCid,
+            contacttype: "contact",
+            status: "Active",
+        }, userBid);
+
+        // 7. billto: (if billto not found set same as for contact)
+        const targetBilltoCid = overrides?.billtoCid ? String(overrides.billtoCid).trim().toLowerCase() : "";
+        const billtoContact = allContactsPool.find((c) => {
+            const matchBid = userBid ? String(c.bid || "").toLowerCase() === userBid.toLowerCase() : true;
+            if (!matchBid) return false;
+            if (targetBilltoCid) {
+                return String(c.cid || "").toLowerCase() === targetBilltoCid ||
+                    String(c.email || "").toLowerCase() === targetBilltoCid;
+            }
+            return String((c as unknown as Record<string, unknown>).contacttype || "").toLowerCase() === "billto";
+        });
+        const resolvedBillto: IContactDoc = billtoContact ?? resolvedContact;
+
+        // 8. shipto: (if shipto not found set same as for contact)
+        const targetShiptoCid = overrides?.shiptoCid ? String(overrides.shiptoCid).trim().toLowerCase() : "";
+        const shiptoContact = allContactsPool.find((c) => {
+            const matchBid = userBid ? String(c.bid || "").toLowerCase() === userBid.toLowerCase() : true;
+            if (!matchBid) return false;
+            if (targetShiptoCid) {
+                return String(c.cid || "").toLowerCase() === targetShiptoCid ||
+                    String(c.email || "").toLowerCase() === targetShiptoCid;
+            }
+            return String((c as unknown as Record<string, unknown>).contacttype || "").toLowerCase() === "shipto";
+        });
+        const resolvedShipto: IContactDoc = shiptoContact ?? resolvedContact;
+
+        setFromsales(resolvedFromsales);
+        setFromsupport(resolvedFromsupport);
+        setContact(resolvedContact);
+        setBillto(resolvedBillto);
+        setShipto(resolvedShipto);
+        debugger
+        return {
+            fromsales: resolvedFromsales,
+            fromsupport: resolvedFromsupport,
+            contact: resolvedContact,
+            billto: resolvedBillto,
+            shipto: resolvedShipto,
+        };
+    }, [authSession, getBidContactsCache]);
+
     const providers = useMemo(
         (): IMainApp => ({
             featureRecords,
@@ -190,6 +378,14 @@ const folderName = authSession?.baseFolder ?? "";
             setDistinctProductKeys,
             deps,
             firebaseIdToken,
+            appDateFormat,
+            setAppDateFormat,
+            contactsCache,
+            getBidContactsCache,
+            setBidContactsCache,
+            clearContactsCache,
+            OrderProcessingContacts,
+            PopulateContactsForOrderProcessing,
         }),
         [
             featureRecords,
@@ -203,6 +399,14 @@ const folderName = authSession?.baseFolder ?? "";
             distinctProductKeys,
             deps,
             firebaseIdToken,
+            appDateFormat,
+            setAppDateFormat,
+            contactsCache,
+            getBidContactsCache,
+            setBidContactsCache,
+            clearContactsCache,
+            OrderProcessingContacts,
+            PopulateContactsForOrderProcessing,
         ]
     );
 

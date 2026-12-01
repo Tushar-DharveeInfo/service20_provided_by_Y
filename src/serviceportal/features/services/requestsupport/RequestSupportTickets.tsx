@@ -9,7 +9,7 @@ import { ActionImage } from '../../../shared/basic/actionimage/ActionImage';
 import { Image } from '../../../shared/basic/image/Image';
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer';
 import { FilterKeywordControl } from '../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl';
-import { FnConvertDateToUtcOrUtcToLocalDate } from '../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate';
+import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn';
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
@@ -891,7 +891,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 
                             const displayDate = item.lastupdated || item.daterequested;
                             const formattedDate = displayDate
-                                ? FnConvertDateToUtcOrUtcToLocalDate(displayDate, false, true)
+                                ? FnConvertDateToUtcOrUtcToLocalDate(mainAppContext.appDateFormat, displayDate, false, true)
                                 : '';
 
                             const hasAttachment = Boolean(

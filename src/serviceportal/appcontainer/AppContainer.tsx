@@ -57,7 +57,10 @@ const AppContainer = (appContainerProps: IAppContainer) => {
     const loginLoggedRef = useRef(false);
 
     const isManualFeatureChangeRef = useRef(false);
+    useEffect(() => {
+        debugger
 
+    }, [mainContext])
     const menuFeatureData: IMainMenu | null = useMemo(() => {
         if (!mainAppContext.featureRecords?.length) return null;
 

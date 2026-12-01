@@ -1,4 +1,4 @@
-import type { ITicketDoc } from '@n20a/libfsdb';
+import type { IContactDoc, ITicketDoc } from '@n20a/libfsdb';
 
 /** Applied filter json stored on service context (keys/values from the active filter form). */
 interface ITicketFilterValues {
@@ -20,6 +20,10 @@ interface IServiceData {
     isTicketsLoaded: boolean;
     isTicketsLoading: boolean;
     ticketsError: string | null;
+    contacts: IContactDoc[];
+    isContactsLoaded: boolean;
+    isContactsLoading: boolean;
+    contactsError: string | null;
     /** Applied filter json string, e.g. '[{"field":"showAll","op":"==","value":"true"}]'. */
     filterJson: string;
     /** Store ticket bid/cid. Reloads tickets when they change. */
@@ -30,6 +34,10 @@ interface IServiceData {
     updateTickets: (tickets: ITicketDoc[]) => void;
     /** Reloads tickets from Firestore using getTickets and updates state. */
     reloadTickets: () => Promise<ITicketDoc[]>;
+    /** Stores all contacts for the active bid in state and cache. */
+    updateContacts: (contacts: IContactDoc[]) => void;
+    /** Reloads all contacts for the active bid from Firestore and updates state/cache. */
+    reloadContacts: () => Promise<IContactDoc[]>;
     /** Returns stencil name for a given EQID, or null when not found/unavailable. */
     getStencilName: (EQID: string) => string | null;
 }

@@ -6,7 +6,7 @@ import { FnGetRefList } from "../basic/FnGetRefList";
 import { IStatusBar } from "../../context/allinterface/IStatusBar";
 import { IRefItem } from "../basic/FnGetRefList";
 import { DELIMITER } from "../../alldefaultprops/basic/DefaultPropsChekedListBoxControl";
-import { FnConvertDateToUtcOrUtcToLocalDate } from "../../../appcontainer/allcommon/FnConvertDateToUtcOrUtcToLocalDate";
+import { FnConvertDateToUtcOrUtcToLocalDate } from "@n20a/libmiscfn";
 import { hideGridData } from "../../alldefaultprops/tablegrid/DefaultPropsBasicGrid";
 import { IControlProperties } from "../../allinterface/settingsform/ISettingsLibForm";
 import { ITreeNode } from "../../allinterface/tree/ITreeControl";
@@ -195,7 +195,8 @@ const FnBuildFormElementsFromDataset = (
     parentNodes?: ITreeNode[],
     handleControlValueChange?: (changedValue: ChangedValueMap) => boolean,
     isEditNameAllowForFeature?: boolean,
-    userBasicRole?: string
+    userBasicRole?: string,
+    appDateFormat: string = "MM/dd/yyyy"
 ): IFormElements => {
     try {
         const TableSections: Record<string, IElementProfile[]> = {};
@@ -267,11 +268,11 @@ const FnBuildFormElementsFromDataset = (
                     const fieldName = col.PName?.toLowerCase();
                     let controlLabel = col.PropertyLabel;
                     if (fieldName.includes("lastupdated") && value && !isFormattedDate(value)) {
-                        value = FnConvertDateToUtcOrUtcToLocalDate(value, false, true)
+                        value = FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, value, false, true)
                     }
                     else if (fieldName !== "dateformat" && (fieldName.startsWith("date") || fieldName.endsWith("date")) && value) {
 
-                        value = FnConvertDateToUtcOrUtcToLocalDate(value, false, false)// getDateOnly(value)
+                        value = FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, value, false, false)// getDateOnly(value)
                     }
                     else if (fieldName.endsWith("time") && value) {
                         const FnExtractTimeFromDateTime = (
@@ -295,7 +296,7 @@ const FnBuildFormElementsFromDataset = (
                         value = FnExtractTimeFromDateTime(value || null)
                     }
                     else if (displayControl === "date") {
-                        value = FnConvertDateToUtcOrUtcToLocalDate(value, false, true)
+                        value = FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, value, false, true)
                     }
 
                     else if (col?.PName?.toLowerCase() === "entityname" && !value) {

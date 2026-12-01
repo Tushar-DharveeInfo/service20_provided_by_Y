@@ -13,8 +13,7 @@ import { Label } from '../../shared/basic/label/Label';
 import { StatusBarCard } from './statusbarcard/StatusBarCard';
 import { StatusBarTitleContainer } from './statusbartitlecontainer/StatusBarTitleContainer';
 import { YesNoFormContainer } from '../../shared/basic/yesnoformcontainer/YesNoFormContainer';
-import { FnConvertDateToUtcOrUtcToLocalDate } from '../allcommon/FnConvertDateToUtcOrUtcToLocalDate';
-import { FnGetAppDateFormat } from '../../shared/allcommon/basic/FnGetAppDateFormat';
+import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn';
 import { FnSortStatusBarCards } from '../allcommon/FnSortStatusBarCards';
 import { FnParseJsonSafely } from '../../shared/allcommon/FnParseJsonSafely';
 interface IAlertProfileItem {
@@ -474,7 +473,7 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
                 contentData: cardContent,
                 html: cardContent,
                 messageSource: "Error",
-                lastUpdated: FnConvertDateToUtcOrUtcToLocalDate(new Date().toISOString(), false, true)
+                lastUpdated: FnConvertDateToUtcOrUtcToLocalDate(mainAppContext.appDateFormat, new Date().toISOString(), false, true)
             };
             setStatusBarCards((prevCards) => {
                 const isExists = prevCards.some((card) =>
@@ -739,12 +738,13 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
                 const now = new Date();
                 // Pads numeric date parts to two digits.
                 const pad = (n: number) => n.toString().padStart(2, "0");
-                const format = FnGetAppDateFormat()?.toUpperCase(); // normalize to uppercase
+                const appDateFormat = mainAppContext.appDateFormat || "MM/dd/yyyy";
+                const format = appDateFormat.toUpperCase(); // normalize to uppercase
                 const dateInput =
                     format === "MM/DD/YYYY"
                         ? `${pad(now.getMonth() + 1)}/${pad(now.getDate())}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
                         : `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-                return FnConvertDateToUtcOrUtcToLocalDate(dateInput, true, true);
+                return FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, dateInput, true, true);
             };
             const currentDate = getCurrentUtc();
             for (let index = 0; index < statusBarCards.length; index++) {

@@ -398,7 +398,8 @@ const PropertyFormContainer = (propertyFormContainerProps: IPropertyFormContaine
                 undefined,
                 undefined,
                 isEditAllowedForFeature,
-                userBasicRole ?? undefined
+                userBasicRole ?? undefined,
+                mainAppContext.appDateFormat
             );
             setFormElements(form);
         } catch (e) {

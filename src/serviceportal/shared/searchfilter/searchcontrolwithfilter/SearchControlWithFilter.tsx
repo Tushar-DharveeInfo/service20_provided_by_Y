@@ -8,6 +8,7 @@ import { ISearchControl, SearchControl } from '../searchcontrol/SearchControl'
 import { handleFormControlsKeyDown } from '../../allcommon/basic/FnHandleContainerKeyDown'
 import { SettingsContainer } from '../../settingsform/settingscontainer/SettingsContainer'
 import { formatFilterLogDate } from '../../allcommon/basic/FnFilterLogDates'
+import { useMainAppContext } from '../../context/hooks/MainAppHooks'
 
 interface ICascadeFilterContext {
     uniqueName: string;
@@ -72,7 +73,10 @@ const parseProfileRecord = (profileText: string): Record<string, unknown> => {
 };
 
 // Merged date controls use dateRange; profile persistence uses flat StartDate / EndDate.
-const normalizeProfileDatesForForm = (profile: Record<string, unknown>): Record<string, unknown> => {
+const normalizeProfileDatesForForm = (
+    profile: Record<string, unknown>,
+    dateFormat: string = 'MM/dd/yyyy'
+): Record<string, unknown> => {
     const normalized: Record<string, unknown> = { ...profile };
 
     const applyDateRange = (rangeValue: unknown) => {
@@ -98,16 +102,17 @@ const normalizeProfileDatesForForm = (profile: Record<string, unknown>): Record<
     delete normalized.dateRange;
 
     if (normalized.StartDate != null && normalized.StartDate !== '') {
-        normalized.StartDate = formatFilterLogDate(normalized.StartDate);
+        normalized.StartDate = formatFilterLogDate(normalized.StartDate, dateFormat);
     }
     if (normalized.EndDate != null && normalized.EndDate !== '') {
-        normalized.EndDate = formatFilterLogDate(normalized.EndDate);
+        normalized.EndDate = formatFilterLogDate(normalized.EndDate, dateFormat);
     }
 
     return normalized;
 };
 
 function SearchControlWithFilter(props: ISearchControlWithFilter) {
+    const mainAppContext = useMainAppContext();
     const [searchControlProps, setSearchControlProps] = useState<ISearchControl>(props.searchProps);
     const [lensValue, serLensValue] = useState<string>('')
     const [formValues, setFormValues] = useState<Record<string, unknown>>({});
@@ -171,7 +176,10 @@ function SearchControlWithFilter(props: ISearchControlWithFilter) {
             return;
         }
         try {
-            const profile = normalizeProfileDatesForForm(parseProfileRecord(props.fromProfileString));
+            const profile = normalizeProfileDatesForForm(
+                parseProfileRecord(props.fromProfileString),
+                mainAppContext.appDateFormat
+            );
             if (props.controls.length) {
                 const updateControl = props.controls.map((controlItem) => {
                     const element = { ...controlItem };
@@ -192,7 +200,7 @@ function SearchControlWithFilter(props: ISearchControlWithFilter) {
         } catch (error) {
             console.error("Failed to apply search filter profile", error);
         }
-    }, [props.fromProfileString, props.controls]);
+    }, [props.fromProfileString, props.controls, mainAppContext.appDateFormat]);
 
     // Toggles filter panel and submits or resets filter depending on dirty state.
     const handleFilterMouse = () => {
@@ -287,7 +295,7 @@ function SearchControlWithFilter(props: ISearchControlWithFilter) {
                             allowShowHeader={false}
                             isDisableForm={false}
                             isAutoSave={true}
-                            profileString={JSON.stringify([normalizeProfileDatesForForm(formValues)])}
+                            profileString={JSON.stringify([normalizeProfileDatesForForm(formValues, mainAppContext.appDateFormat)])}
                             handleValueChange={handleValueChange}
                             uniqueName={`${props.uniqueName}-form`}
                             formControls={renderedControls}

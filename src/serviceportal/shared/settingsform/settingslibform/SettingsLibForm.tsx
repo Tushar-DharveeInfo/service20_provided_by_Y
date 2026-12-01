@@ -573,7 +573,8 @@ const SettingsLibForm = ({ id, container, refDataObject, uniqueName, allowShowSe
                     ? handleChangedControlValue
                     : undefined,
                 isEditAllowedForFeature,
-                userBasicRole ?? undefined
+                userBasicRole ?? undefined,
+                mainAppContext.appDateFormat
             );
 
             setFormElements(form);
@@ -596,7 +597,8 @@ const SettingsLibForm = ({ id, container, refDataObject, uniqueName, allowShowSe
         allowShowHeader,
         refDataObject?.length,
         handleChangedControlValue,
-        isEditAllowedForFeature
+        isEditAllowedForFeature,
+        mainAppContext.appDateFormat
     ]);
     // Refreshes JSON viewer data when enabled integration settings change.
     useEffect(() => {
