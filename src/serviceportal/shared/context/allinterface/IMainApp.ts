@@ -73,12 +73,38 @@ interface IAp {
     apValue: string; //value for the application parameter like 7.25 in percent
 }
 
+interface IContactInfo {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    company?: string;
+}
+
+interface IAddressInfo {
+    address1: string;
+    address2: string;
+    city: string;
+    state: string;
+    country: string;
+    zip: string;
+}
+
+interface IPaymentInfo {
+    paymentMethod: 'card' | 'invoice' | 'quote';
+    cardholderName?: string;
+    stripeToken?: string;
+    invoiceNotes?: string;
+    quoteNotes?: string;
+}
+
 interface IOrderProcessingContacts {
-    fromsales: IContactDoc;
-    fromsupport: IContactDoc;
-    contact: IContactDoc;
-    billto: IContactDoc;
-    shipto: IContactDoc;
+    fromsales: IContactInfo;
+    fromsupport: IContactInfo;
+    contact: IContactInfo;
+    billTo: IAddressInfo;
+    shipTo: IAddressInfo;
+    payment: IPaymentInfo;
 }
 
 interface IMainApp {
@@ -137,6 +163,7 @@ interface IMainApp {
         tenantBid?: string;
         userBid?: string;
         contacts?: IContactDoc[];
+        payment?: Partial<IPaymentInfo>;
     }) => IOrderProcessingContacts;
 }
 
@@ -146,5 +173,8 @@ export type {
     IFeatureForHelp,
     IUserAuthSession,
     IAp,
+    IContactInfo,
+    IAddressInfo,
+    IPaymentInfo,
     IOrderProcessingContacts
 };

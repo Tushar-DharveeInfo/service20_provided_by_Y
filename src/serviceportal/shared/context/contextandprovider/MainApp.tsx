@@ -1,5 +1,15 @@
 import { createContext, useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { IFeatureForHelp, IFeatureItem, IMainApp, IUserAuthSession, IAp, IOrderProcessingContacts } from "../allinterface/IMainApp";
+import {
+    IFeatureForHelp,
+    IFeatureItem,
+    IMainApp,
+    IUserAuthSession,
+    IAp,
+    IContactInfo,
+    IAddressInfo,
+    IPaymentInfo,
+    IOrderProcessingContacts
+} from "../allinterface/IMainApp";
 import { IAppContextWrapper } from "../allinterface/IAppContextWrapper";
 import { useActivities, useFileDownload, useSubs, type IContactDoc } from "@n20a/libfsdb";
 
@@ -16,6 +26,36 @@ let deploymentVarData: IDeploymentEnv[] | null = null;
 const getfeaturesData = (): IFeatureItem[] | null => featuresData;
 const getDeploymentVars = (): IDeploymentEnv[] | null => deploymentVarData;
 
+const mapContactDocToContactInfo = (
+    doc?: IContactDoc,
+    companyFallback?: string
+): IContactInfo => ({
+    firstName: String(doc?.cname ?? ""),
+    lastName: "",
+    email: String(doc?.email ?? ""),
+    phone: String(doc?.phone ?? ""),
+    company: String(doc?.bid || companyFallback || ""),
+});
+
+const mapContactDocToAddressInfo = (doc?: IContactDoc): IAddressInfo => ({
+    address1: String(doc?.address1 ?? ""),
+    address2: String(doc?.address2 ?? ""),
+    city: String(doc?.city ?? ""),
+    state: String(doc?.state ?? ""),
+    country: String(doc?.country ?? ""),
+    zip: String(doc?.zip ?? ""),
+});
+
+const createDefaultPaymentInfo = (
+    overrides?: Partial<IPaymentInfo>
+): IPaymentInfo => ({
+    paymentMethod: overrides?.paymentMethod ?? "card",
+    cardholderName: overrides?.cardholderName ?? "",
+    stripeToken: overrides?.stripeToken ?? "",
+    invoiceNotes: overrides?.invoiceNotes ?? "",
+    quoteNotes: overrides?.quoteNotes ?? "",
+});
+
 const MainAppContext = createContext<IMainApp | undefined>(undefined);
 
 function MainAppProvider({ children }: IAppContextWrapper) {
@@ -29,11 +69,12 @@ function MainAppProvider({ children }: IAppContextWrapper) {
     const [appDateFormat, setAppDateFormat] = useState<string>("MM/dd/yyyy");
     const [contactsCache, setContactsCache] = useState<Record<string, IContactDoc[]>>({});
     const contactsCacheRef = useRef<Record<string, IContactDoc[]>>({});
-    const [fromsales, setFromsales] = useState<IContactDoc | undefined>();
-    const [fromsupport, setFromsupport] = useState<IContactDoc | undefined>();
-    const [contact, setContact] = useState<IContactDoc | undefined>();
-    const [billto, setBillto] = useState<IContactDoc | undefined>();
-    const [shipto, setShipto] = useState<IContactDoc | undefined>();
+    const [fromsales, setFromsales] = useState<IContactInfo | undefined>();
+    const [fromsupport, setFromsupport] = useState<IContactInfo | undefined>();
+    const [contact, setContact] = useState<IContactInfo | undefined>();
+    const [billTo, setBillTo] = useState<IAddressInfo | undefined>();
+    const [shipTo, setShipTo] = useState<IAddressInfo | undefined>();
+    const [payment, setPayment] = useState<IPaymentInfo>(() => createDefaultPaymentInfo());
 
     const getBidContactsCache = useCallback((targetBid: string): IContactDoc[] => {
         const cleanBid = String(targetBid ?? "").trim();
@@ -65,12 +106,13 @@ function MainAppProvider({ children }: IAppContextWrapper) {
     }, []);
 
     const OrderProcessingContacts = useMemo<IOrderProcessingContacts>(() => ({
-        fromsales: fromsales ?? ({} as IContactDoc),
-        fromsupport: fromsupport ?? ({} as IContactDoc),
-        contact: contact ?? ({} as IContactDoc),
-        billto: billto ?? ({} as IContactDoc),
-        shipto: shipto ?? ({} as IContactDoc),
-    }), [fromsales, fromsupport, contact, billto, shipto]);
+        fromsales: fromsales ?? mapContactDocToContactInfo(),
+        fromsupport: fromsupport ?? mapContactDocToContactInfo(),
+        contact: contact ?? mapContactDocToContactInfo(),
+        billTo: billTo ?? mapContactDocToAddressInfo(),
+        shipTo: shipTo ?? mapContactDocToAddressInfo(),
+        payment,
+    }), [fromsales, fromsupport, contact, billTo, shipTo, payment]);
 
     const fbToken = useFirebaseIdToken(); //set like this
     useEffect(() => {
@@ -228,6 +270,7 @@ function MainAppProvider({ children }: IAppContextWrapper) {
         tenantBid?: string;
         userBid?: string;
         contacts?: IContactDoc[];
+        payment?: Partial<IPaymentInfo>;
     }): IOrderProcessingContacts => {
         // 1. Tenant Shortname & Bid
         const tenantShortName = String(
@@ -345,18 +388,30 @@ function MainAppProvider({ children }: IAppContextWrapper) {
         });
         const resolvedShipto: IContactDoc = shiptoContact ?? resolvedContact;
 
-        setFromsales(resolvedFromsales);
-        setFromsupport(resolvedFromsupport);
-        setContact(resolvedContact);
-        setBillto(resolvedBillto);
-        setShipto(resolvedShipto);
-        debugger
+        const mappedFromsales = mapContactDocToContactInfo(resolvedFromsales, tenantBid);
+        const mappedFromsupport = mapContactDocToContactInfo(resolvedFromsupport, tenantBid);
+        const mappedContact = mapContactDocToContactInfo(
+            resolvedContact,
+            authSession?.tenantNickname || userBid
+        );
+        const mappedBillTo = mapContactDocToAddressInfo(resolvedBillto);
+        const mappedShipTo = mapContactDocToAddressInfo(resolvedShipto);
+        const mappedPayment = createDefaultPaymentInfo(overrides?.payment);
+
+        setFromsales(mappedFromsales);
+        setFromsupport(mappedFromsupport);
+        setContact(mappedContact);
+        setBillTo(mappedBillTo);
+        setShipTo(mappedShipTo);
+        setPayment(mappedPayment);
+
         return {
-            fromsales: resolvedFromsales,
-            fromsupport: resolvedFromsupport,
-            contact: resolvedContact,
-            billto: resolvedBillto,
-            shipto: resolvedShipto,
+            fromsales: mappedFromsales,
+            fromsupport: mappedFromsupport,
+            contact: mappedContact,
+            billTo: mappedBillTo,
+            shipTo: mappedShipTo,
+            payment: mappedPayment,
         };
     }, [authSession, getBidContactsCache]);
 

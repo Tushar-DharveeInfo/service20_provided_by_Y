@@ -33,6 +33,7 @@ enum ProfileEnums {
     MyProfile = "104",
     MyActivities = "106",
     MySubscriptions = "108",
+    Wishlist = "109",
 }
 
 // Buy  menu feature ids

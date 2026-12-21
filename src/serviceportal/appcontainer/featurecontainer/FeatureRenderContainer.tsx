@@ -27,6 +27,7 @@ const FeaturePendingInfo = () => <p>Y will provide information.</p>
 const MyProfile = lazy(() => import('../../features/profile/myprofile/MyProfile.tsx'))
 const MyActivities = lazy(() => import('../../features/profile/myactivities/MyActivities.tsx'))
 const MySubscriptions = lazy(() => import('../../features/profile/mysubscriptions/MySubscriptions.tsx'))
+const Wishlist = lazy(() => import('../../features/profile/wishlist/Wishlist.tsx'))
 
 // const Eula = lazy(() => import('../../features/buy/eula/Eula.tsx'))
 // const NetZoom = lazy(() => import('../../features/buy/netzoom/NetZoom.tsx'))
@@ -55,6 +56,7 @@ const FeaturesWithOwnLayout: string[] = [
   ProfileEnums.MyProfile,
   ProfileEnums.MyActivities,
   ProfileEnums.MySubscriptions,
+  ProfileEnums.Wishlist,
   BuyEnums.EULA,
   BuyEnums.Buy, BuyEnums.Reorder,
   BuyEnums.NetZoom,
@@ -153,6 +155,19 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
               uniqueName={'feature-profile-my-subscriptions'}
               featureId={featureContainerProps.featureId}
               headerText={featureContainerProps.headerText}
+              handleShowUserMessage={handleShowUserMessage} />
+          </Suspense>
+        </ErrorBoundary>
+      );
+
+    case ProfileEnums.Wishlist:
+      return (
+        <ErrorBoundary>
+          <Suspense fallback={<Loader />}>
+            <Wishlist
+              uniqueName={'feature-profile-wishlist'}
+              featureId={featureContainerProps.featureId}
+              headerText={featureContainerProps.headerText || 'Wishlist'}
               handleShowUserMessage={handleShowUserMessage} />
           </Suspense>
         </ErrorBoundary>
