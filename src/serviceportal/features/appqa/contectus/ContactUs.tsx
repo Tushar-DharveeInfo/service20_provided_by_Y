@@ -546,7 +546,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
             eqtype: selectedNode?.NodeType ?? 'ContactUs',
             prodno: finalFilename,
             moreinfo: noteText,
-            status: 'Pending',
+            status: 'New',
             daterequested: now,
             datereleased: '',
             lastupdated: now,

@@ -209,7 +209,7 @@ const RequestDeviceModelsContainer = (props: IRequestShape) => {
             eqtype,
             prodno,
             moreinfo,
-            status: 'Pending',
+            status: 'New',
             daterequested: now,
             datereleased: '',
             lastupdated: now,

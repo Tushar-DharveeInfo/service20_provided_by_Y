@@ -712,7 +712,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
             eqtype: '',
             prodno: finalFileName,
             moreinfo: text,
-            status: 'Pending',
+            status: 'New',
             daterequested: now,
             datereleased: '',
             lastupdated: now,
