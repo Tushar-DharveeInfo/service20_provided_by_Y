@@ -203,7 +203,7 @@ const RequestDeviceModelsContainer = (props: IRequestShape) => {
             bid,
             cid: cid || noteby,
             ticketid,
-            tickettype: 'Device Model Request',
+            tickettype: 'Request Device Models',
             subscription: '',
             mfg,
             eqtype,

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Attach24x24, Delete24x24, Info24x24 } from '@n20a/libicon';
-import { useBusinessTickets, useFileDownload, useFileDelete } from '@n20a/libfsdb';
+import { useContactTickets, useFileDownload, useFileDelete } from '@n20a/libfsdb';
 import type { ITicketDoc } from '@n20a/libfsdb';
 import { Notes, type INote } from '@n20a/libavnotes';
 import '@n20a/libavnotes/style.css';
@@ -153,7 +153,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         return `${bucketName}/${baseFolder}/smfiles/tickets/${filename}`;
     }, [bucketName, baseFolder]);
 
-    // SMDB ticket hook for businesses/{bid}/tickets/{ticketid}
+    // SMDB ticket hook for businesses/{bid}/tickets/{ticketid} scoped by user cid
     const {
         tickets,
         loading,
@@ -162,7 +162,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         createTicket,
         updateTicket,
         deleteTicket,
-    } = useBusinessTickets(bid);
+    } = useContactTickets(bid, cid);
 
     // Firebase storage hooks
     const { upload: uploadRemoteFile, uploading: remoteUploading, progress: uploadProgress, error: remoteUploadError } = useUploadRemoteFile();
@@ -477,18 +477,22 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         }
     }, [downloadSingleFile, getDownloadUrl, getStoragePath, statusBarContext, bucketName, baseFolder]);
 
-    // Initial fetch on mount or bid change
+    // Initial fetch on mount or bid/cid change
     useEffect(() => {
-        if (!bid) return;
-        if (hasFetchedBidRef.current === bid) return;
-        hasFetchedBidRef.current = bid;
+        if (!bid || !cid) return;
+        const fetchKey = `${bid}__${cid}`;
+        if (hasFetchedBidRef.current === fetchKey) return;
+        hasFetchedBidRef.current = fetchKey;
 
+        const normalizedCid = cid.toLowerCase();
         let isCancelled = false;
         getTickets()
             .then((fetched) => {
                 if (isCancelled) return;
                 const rows = Array.isArray(fetched)
-                    ? fetched.map((item) => normalizeTicketDoc(item))
+                    ? fetched
+                        .map((item) => normalizeTicketDoc(item))
+                        .filter((item) => String(item.cid ?? '').trim().toLowerCase() === normalizedCid)
                     : [];
                 // Sort ascending by date so new cards appear at the end of the list
                 const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
@@ -504,12 +508,15 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         return () => {
             isCancelled = true;
         };
-    }, [bid, getTickets, resetEditor, handleSelectTicketToEdit]);
+    }, [bid, cid, getTickets, resetEditor, handleSelectTicketToEdit]);
 
     // Keep ticket list in sync with hook re-fetches
     useEffect(() => {
-        if (!Array.isArray(tickets)) return;
-        const rows = tickets.map((item) => normalizeTicketDoc(item as Record<string, unknown>));
+        if (!Array.isArray(tickets) || !cid) return;
+        const normalizedCid = cid.toLowerCase();
+        const rows = tickets
+            .map((item) => normalizeTicketDoc(item as Record<string, unknown>))
+            .filter((item) => String(item.cid ?? '').trim().toLowerCase() === normalizedCid);
         // Sort ascending by date so new cards appear at the end of the list
         const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
         setTicketList(sortedRows);
@@ -517,7 +524,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         if (sortedRows.length > 0 && !selectedTicketRef.current) {
             handleSelectTicketToEdit(sortedRows[sortedRows.length - 1]);
         }
-    }, [tickets, handleSelectTicketToEdit]);
+    }, [tickets, cid, handleSelectTicketToEdit]);
 
     // Keep ticket list in sync when a ticket is updated from the right pane form
     useEffect(() => {
@@ -706,7 +713,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
             bid,
             cid,
             ticketid,
-            tickettype: 'Support Request',
+            tickettype: 'Request Support',
             subscription: '',
             mfg: '',
             eqtype: '',
@@ -851,7 +858,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         tooltip: 'Delete Ticket',
     };
 
-    if (!bid) {
+    if (!bid || !cid) {
         return (
             <div className="nz-node-list-Container" key={uniqueName}>
                 <Label uniqueName={`${uniqueName}-no-session`} label="Session not available." />
