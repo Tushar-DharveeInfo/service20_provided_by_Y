@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './MySubscriptions.css'
 import { Label } from '../../../shared/basic/label/Label.tsx'
 import { CardLayout, ICardLayoutField } from './cardlayout/CardLayout.tsx'
-import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn'
+import { FnFormatTicketDateOnly } from '../../../shared/allcommon/tree/FnFormatTicketDate.ts'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks.ts'
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks.ts'
 import { ISubDoc, IVssDownloadDoc, useSubs, useSubDownloads, useActivities } from '@n20a/libfsdb'
@@ -60,10 +60,10 @@ const toDateString = (value: unknown): string => {
     return d ? d.toISOString() : '';
 };
 
-const formatSubDate = (value: unknown, dateFormat: string = 'MM/dd/yyyy'): string => {
+const formatSubDate = (value: unknown, _dateFormat: string = 'MM/dd/yyyy'): string => {
     const d = parseToDate(value);
     if (!d) return '';
-    return FnConvertDateToUtcOrUtcToLocalDate(dateFormat, d.toISOString(), false, false) || d.toLocaleDateString();
+    return FnFormatTicketDateOnly(d) || d.toLocaleDateString();
 };
 
 /* Helper to check whether a subscription license has expired. */
@@ -687,7 +687,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                 <Label
                     uniqueName={`${mySubscriptionsProps.uniqueName}-header`}
                     label={mySubscriptionsProps.headerText ?? "My Subscriptions"}
-                    fontWeight='600' />
+                    fontWeight='bold' />
                 <button
                     type="button"
                     className="nz-add-subscription-icon-btn"

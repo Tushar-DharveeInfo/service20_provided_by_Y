@@ -371,7 +371,7 @@ const MyRequests = (myRequestsProps: IMyRequestsContainer) => {
                 <Label
                     uniqueName={`${myRequestsProps.uniqueName}-header`}
                     label={myRequestsProps.headerText}
-                    fontWeight='600' />
+                    fontWeight='bold' />
             </div>
 
             {loading ? (

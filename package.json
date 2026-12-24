@@ -6,8 +6,8 @@
   "description": "Service20 app",
   "scripts": {
     "setup": "node scripts/sync-all-config.js",
-    "dev": "vite --port 3000 --open",
-    "start": "vite --port 3000 --open",
+    "dev": "vite --port 3010 --open",
+    "start": "vite --port 3010 --open",
     "build": "tsc --noEmit && node scripts/sync-all-config.js --env .env.production && vite build",
     "sync-config": "node scripts/sync-all-config.js",
     "preview": "vite preview",

@@ -7,6 +7,7 @@ import { ActionImage } from '../../../shared/basic/actionimage/ActionImage';
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer';
 import { Delete24x24 } from '@n20a/libicon';
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable';
+import { FnFormatTicketDate } from '../../../shared/allcommon/tree/FnFormatTicketDate';
 import { useBusinessTickets, useFileDelete } from '@n20a/libfsdb';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
@@ -161,7 +162,7 @@ const RequestSupportForm = ({
         if (!activeItem) return '';
         const profileData: IRequestSupportFormData = {
             UserName: activeItem.UserName,
-            LastUpdated: activeItem.LastUpdated,
+            LastUpdated: FnFormatTicketDate(activeItem.LastUpdated) || activeItem.LastUpdated,
             Status: activeItem.Status,
             NotesType: activeItem.NotesType,
             EntityName: activeItem.EntityName,

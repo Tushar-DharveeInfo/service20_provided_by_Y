@@ -9,7 +9,7 @@ import { ActionImage } from '../../../shared/basic/actionimage/ActionImage';
 import { Image } from '../../../shared/basic/image/Image';
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer';
 import { FilterKeywordControl } from '../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl';
-import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn';
+import { FnFormatTicketDate } from '../../../shared/allcommon/tree/FnFormatTicketDate';
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
@@ -178,6 +178,12 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
             statusBarContext?.setIsLoading?.(false);
         };
     }, [loading, remoteUploading, fileUploading, downloading, deleting, statusBarContext]);
+
+    useEffect(() => {
+        if (error) {
+            statusBarContext?.setFetchError?.([error]);
+        }
+    }, [error, statusBarContext]);
 
     // Keep callbacks in refs to avoid triggering re-fetch effects on prop updates
     const onSelectTicketRef = useRef(onSelectTicket);
@@ -498,9 +504,6 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                 const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
                 setTicketList(sortedRows);
                 setOriginalTicketList(sortedRows);
-                if (sortedRows.length > 0 && !selectedTicketRef.current) {
-                    handleSelectTicketToEdit(sortedRows[sortedRows.length - 1]);
-                }
             })
             .catch((err) => console.error('RequestSupportTickets: getTickets failed', err));
         resetEditor();
@@ -521,10 +524,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
         setTicketList(sortedRows);
         setOriginalTicketList(sortedRows);
-        if (sortedRows.length > 0 && !selectedTicketRef.current) {
-            handleSelectTicketToEdit(sortedRows[sortedRows.length - 1]);
-        }
-    }, [tickets, cid, handleSelectTicketToEdit]);
+    }, [tickets, cid]);
 
     // Keep ticket list in sync when a ticket is updated from the right pane form
     useEffect(() => {
@@ -868,10 +868,6 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 
     return (
         <div className="nz-node-list-Container" key={uniqueName}>
-            {!loading && error && (
-                <Label uniqueName={`${uniqueName}-error`} label={`Error: ${error}`} />
-            )}
-
             <div className="nz-notes-list-main-div">
                 <div className="nz-notes-list-with-msg-box">
 
@@ -898,7 +894,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 
                             const displayDate = item.lastupdated || item.daterequested;
                             const formattedDate = displayDate
-                                ? FnConvertDateToUtcOrUtcToLocalDate(mainAppContext.appDateFormat, displayDate, false, true)
+                                ? FnFormatTicketDate(displayDate)
                                 : '';
 
                             const hasAttachment = Boolean(

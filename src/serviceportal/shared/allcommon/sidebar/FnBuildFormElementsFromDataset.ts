@@ -6,7 +6,7 @@ import { FnGetRefList } from "../basic/FnGetRefList";
 import { IStatusBar } from "../../context/allinterface/IStatusBar";
 import { IRefItem } from "../basic/FnGetRefList";
 import { DELIMITER } from "../../alldefaultprops/basic/DefaultPropsChekedListBoxControl";
-import { FnConvertDateToUtcOrUtcToLocalDate } from "@n20a/libmiscfn";
+import { FnFormatTicketDate, FnFormatTicketDateOnly } from "../tree/FnFormatTicketDate";
 import { hideGridData } from "../../alldefaultprops/tablegrid/DefaultPropsBasicGrid";
 import { IControlProperties } from "../../allinterface/settingsform/ISettingsLibForm";
 import { ITreeNode } from "../../allinterface/tree/ITreeControl";
@@ -268,11 +268,11 @@ const FnBuildFormElementsFromDataset = (
                     const fieldName = col.PName?.toLowerCase();
                     let controlLabel = col.PropertyLabel;
                     if (fieldName.includes("lastupdated") && value && !isFormattedDate(value)) {
-                        value = FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, value, false, true)
+                        value = FnFormatTicketDate(value)
                     }
                     else if (fieldName !== "dateformat" && (fieldName.startsWith("date") || fieldName.endsWith("date")) && value) {
 
-                        value = FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, value, false, false)// getDateOnly(value)
+                        value = FnFormatTicketDateOnly(value)// getDateOnly(value)
                     }
                     else if (fieldName.endsWith("time") && value) {
                         const FnExtractTimeFromDateTime = (
@@ -296,7 +296,7 @@ const FnBuildFormElementsFromDataset = (
                         value = FnExtractTimeFromDateTime(value || null)
                     }
                     else if (displayControl === "date") {
-                        value = FnConvertDateToUtcOrUtcToLocalDate(appDateFormat, value, false, true)
+                        value = FnFormatTicketDate(value)
                     }
 
                     else if (col?.PName?.toLowerCase() === "entityname" && !value) {

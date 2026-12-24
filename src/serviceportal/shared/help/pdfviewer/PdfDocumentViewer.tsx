@@ -116,7 +116,7 @@ const PdfDocumentViewer = (pdfDocumentViewerProps: IPdfDocumentViewer) => {
                         <Label
                             uniqueName={`${pdfDocumentViewerProps.uniqueName}-header`}
                             label={pdfDocumentViewerProps.headerText}
-                            fontWeight='600' />
+                            fontWeight='bold' />
                     </div>
                     : <PdfDownloadOverlay
                         uniqueName={`${pdfDocumentViewerProps.uniqueName}-overlay`}

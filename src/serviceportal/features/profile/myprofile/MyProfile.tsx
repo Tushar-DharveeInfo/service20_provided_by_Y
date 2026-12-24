@@ -211,7 +211,7 @@ const MyProfile = (myProfileProps: IMyProfile) => {
                 <Label
                     uniqueName={`${myProfileProps.uniqueName}-header`}
                     label={headerTitle}
-                    fontWeight='600' />
+                    fontWeight='bold' />
             </div>
             <div className='nz-my-profile-form'>
                 <SettingsLibForm

@@ -14,6 +14,7 @@ import { StatusBarCard } from './statusbarcard/StatusBarCard';
 import { StatusBarTitleContainer } from './statusbartitlecontainer/StatusBarTitleContainer';
 import { YesNoFormContainer } from '../../shared/basic/yesnoformcontainer/YesNoFormContainer';
 import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn';
+import { FnFormatTicketDate } from '../../shared/allcommon/tree/FnFormatTicketDate';
 import { FnSortStatusBarCards } from '../allcommon/FnSortStatusBarCards';
 import { FnParseJsonSafely } from '../../shared/allcommon/FnParseJsonSafely';
 interface IAlertProfileItem {
@@ -473,7 +474,7 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
                 contentData: cardContent,
                 html: cardContent,
                 messageSource: "Error",
-                lastUpdated: FnConvertDateToUtcOrUtcToLocalDate(mainAppContext.appDateFormat, new Date().toISOString(), false, true)
+                lastUpdated: FnFormatTicketDate(new Date().toISOString())
             };
             setStatusBarCards((prevCards) => {
                 const isExists = prevCards.some((card) =>

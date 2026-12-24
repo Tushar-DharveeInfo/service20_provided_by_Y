@@ -13,6 +13,7 @@ import { BasicGrid } from '../../../shared/tablegrid/BasicGrid'
 import type { IBasicGridColDef } from '../../../shared/allinterface/tablegrid/IBasicGrid'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks'
 import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn'
+import { FnFormatTicketDate } from '../../../shared/allcommon/tree/FnFormatTicketDate'
 import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable'
 import { PopupFilterForm } from '../../../shared/searchfilter/popupfilterform/PopupFilterForm'
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer'
@@ -38,7 +39,7 @@ function formatActivityDate(value: unknown, dateFormat: string = 'MM/dd/yyyy'): 
         return '';
     }
     if (typeof value === 'string') {
-        return FnConvertDateToUtcOrUtcToLocalDate(dateFormat, value, false, true) || value;
+        return FnFormatTicketDate(value) || value;
     }
     if (typeof value === 'object' && 'toDate' in value && typeof (value as { toDate: () => Date }).toDate === 'function') {
         return (value as { toDate: () => Date }).toDate().toLocaleString();

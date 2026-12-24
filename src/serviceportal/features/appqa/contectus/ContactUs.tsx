@@ -10,7 +10,7 @@ import '@n20a/libavnotes/style.css'
 import { Label } from "../../../shared/basic/label/Label.tsx"
 import { FnGetCssVariable } from "../../../shared/allcommon/FnGetCssVariable.ts"
 import { Image } from "../../../shared/basic/image/Image.tsx"
-import { FnConvertDateToUtcOrUtcToLocalDate } from "@n20a/libmiscfn"
+import { FnFormatTicketDate } from "../../../shared/allcommon/tree/FnFormatTicketDate.ts"
 import { FilterKeywordControl } from "../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl.tsx"
 import { YesNoFormContainer } from "../../../shared/basic/yesnoformcontainer/YesNoFormContainer.tsx"
 import { useBusinessTickets, useFileDownload, useFileDelete } from "@n20a/libfsdb"
@@ -683,10 +683,6 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
     // ── render ────────────────────────────────────────────────────────────────
     return (
         <div className="nz-node-list-Container" key={uniqueName}>
-            {!loading && error && (
-                <Label uniqueName={`${uniqueName}-error`} label={`Error: ${error}`} />
-            )}
-
             <div className="nz-notes-list-main-div">
                 <div className="nz-notes-list-with-msg-box">
 
@@ -736,11 +732,8 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                                         <div className="nz-note-date">
                                             <Label
                                                 uniqueName={`${uniqueName}-date-${index}`}
-                                                label={FnConvertDateToUtcOrUtcToLocalDate(
-                                                    mainAppContext.appDateFormat,
-                                                    resolveFirestoreDate(item.lastupdated || item.daterequested),
-                                                    false,
-                                                    true
+                                                label={FnFormatTicketDate(
+                                                    resolveFirestoreDate(item.lastupdated || item.daterequested)
                                                 )}
                                             />
                                         </div>
