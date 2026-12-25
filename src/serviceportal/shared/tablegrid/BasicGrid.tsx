@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AgGridReact } from 'ag-grid-react';
 import { IconButton } from '@mui/material';
-import { CellClickedEvent, CellEditingStartedEvent, CellMouseDownEvent, CellValueChangedEvent, ColDef, Column, ColumnResizedEvent, GridOptions, GridReadyEvent, ICellRendererParams, PaginationChangedEvent, RowClickedEvent, RowNode, SelectionChangedEvent, ValueGetterParams } from 'ag-grid-community';
-import "../allcss/tablegrid/BasicGrid.css"
+import { CellClickedEvent, CellEditingStartedEvent, CellMouseDownEvent, CellValueChangedEvent, ColDef, Column, ColumnResizedEvent, GridOptions, GridReadyEvent, ICellRendererParams, PaginationChangedEvent, RowClickedEvent, RowNode, RowSelectionOptions, SelectionChangedEvent, ValueGetterParams } from 'ag-grid-community';
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-alpine.css";
+import "../allcss/tablegrid/BasicGrid.css"
 import { copyDisplayedColumnsData, handleMouseEvent, handleResize, hideShowPaginatation, onGridReady, syncPaginationDisplay } from './GridEvent';
 import { ContainerStyle, GridDefaults } from '../alldefaultprops/tablegrid/DefaultPropsBasicGrid';
 import {
@@ -34,7 +34,7 @@ import { FnGetCssVariable } from '../allcommon/FnGetCssVariable';
 import { FnGetSessionVariableFromStorage } from '../allcommon/basic/FnGetSessionVariableFromStorage';
 
 // import { useSessionContext } from '../context/hooks/SessionHooks';
-// import { sampleSessionContextFallback } from '../../../sampledata/sidebar/SampleContextFallbacks';
+// import { sampleSessionContextFallback } from '../../../smsampledata/sidebar/SampleContextFallbacks';
 import { OptionsFilter } from '../basic/optionsfilter/OptionsFilter';
 import { IOptionItem } from '../allinterface/basic/IOptionsFilter';
 
@@ -185,6 +185,29 @@ const BasicGrid = (gridProps: IBasicGrid) => {
         },
     };
 
+    const agRowSelection = useMemo<RowSelectionOptions>(() => {
+        if (typeof gridProps.rowSelection === 'object' && gridProps.rowSelection !== null) {
+            return {
+                checkboxes: false,
+                enableClickSelection: false,
+                ...(gridProps.rowSelection as RowSelectionOptions),
+            };
+        }
+        const isMultiple = gridProps.rowSelection === 'multiple';
+        return {
+            mode: isMultiple ? 'multiRow' : 'singleRow',
+            enableClickSelection: false,
+            checkboxes: false,
+        };
+    }, [gridProps.rowSelection]);
+
+    const resolvedGridOptions = useMemo<GridOptions>(() => {
+        const baseOptions = gridProps?.gridOptions || gridOptions;
+        if (!baseOptions) return baseOptions;
+        const { suppressRowClickSelection: _deprecatedSuppress, rowSelection: _deprecatedRowSel, ...rest } = baseOptions as any;
+        return rest;
+    }, [gridProps?.gridOptions, gridOptions]);
+
     useEffect(() => {
         // Add event listener on component mount
         window.addEventListener("resize", () => {
@@ -239,6 +262,11 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                 Array.isArray(gridProps.rowData) ? (gridProps.rowData as TGridRow[]) : []
             );
             setRowData([...rows]);
+            if (rows.length === 0) {
+                setIsLoading(false);
+                const api = gridProps.gridRef?.current?.api ?? gridRef?.current?.api;
+                api?.showNoRowsOverlay();
+            }
         }
 
     }, [gridProps.rowData]);
@@ -396,9 +424,12 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                     colId: "index-cell",
                     cellClass: "nz-index-cell",
                     resizable: false,
-                    cellRenderer: (params: ICellRendererParams) => (
-                        <Label label={params.value} uniqueName='rowNumber' />
-                    ),
+                    cellRenderer: (params: ICellRendererParams) => {
+                        if (params.data?.isNoData) {
+                            return <></>;
+                        }
+                        return <Label label={params.value} uniqueName='rowNumber' />;
+                    },
                 });
             } else if (!gridProps?.rowNumber) {
                 columns.push({
@@ -413,6 +444,9 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                     cellClass: "nz-index-cell",
                     resizable: false,
                     cellRenderer: (params: ICellRendererParams) => {
+                        if (params.data?.isNoData) {
+                            return <></>;
+                        }
                         return (
                             <>
                                 <div className='nz-grid-copy-icon-div'>
@@ -517,7 +551,7 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                 columns.push({
                     headerName: "",
                     suppressSizeToFit: true,
-                    headerCheckboxSelection: gridProps.rowSelection === "single" ? false : true,
+                    headerCheckboxSelection: (gridProps.rowSelection === "single" || (typeof gridProps.rowSelection === "object" && (gridProps.rowSelection as any)?.mode === "singleRow")) ? false : true,
                     showDisabledCheckboxes: true,
                     colId: "index-cell",
                     field: "id5",
@@ -1073,7 +1107,7 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                 key={gridProps.uniqueName + gridProps.id}
                 data-key={gridProps.uniqueName + gridProps.id}
             >
-                {columnDefs && columnDefs.length > 0 && rowData && rowData?.length > 0 && (
+                {columnDefs && columnDefs.length > 0 && Array.isArray(gridProps.rowData) && (
                     <>
                         {gridProps.tableLabel && gridProps.showPropertyHeader && <div className="nz-sub-header">
                             <div className="nz-form-title-header">
@@ -1084,7 +1118,7 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                 </div>
                             </div>
                         </div>}
-                        {!gridProps.hideCopyIcon && rowData && rowData?.length > 0 && (
+                        {!gridProps.hideCopyIcon && rowData && rowData?.length > 0 && !rowData[0]?.isNoData && (
                             <div className={`nz-copy-to-clipboard-div ${gridProps.showPropertyHeader ? 'nz-showPropertyHeader-with-download' : ''}`}>
                                 <div className={`nz-copy-download-icon-container ${gridProps.allowColumnFilter && columnToggleList.length > 4 ? "nz-show-column-filter" : ""}`}>
                                     <IconButton
@@ -1155,6 +1189,10 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                     }
                                     onGridReady(params, gridProps)
                                     syncPaginationDisplay(gridProps, params.api);
+                                    if (!gridProps.rowData || gridProps.rowData.length === 0) {
+                                        setIsLoading(false);
+                                        params.api.showNoRowsOverlay();
+                                    }
                                     if (gridProps.handleGridReady) {
                                         gridProps.handleGridReady(params);
                                     }
@@ -1198,12 +1236,13 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                 paginationPageSize={
                                     gridProps.paginationPageSize || GridDefaults.paginationPageSize
                                 }
+                                paginationPanels={['pageSize', 'rowSummary', { type: 'pageSummary', suppressPageInput: true }]}
                                 tooltipShowDelay={0}
                                 tooltipHideDelay={2000}
                                 suppressFieldDotNotation={true}
                                 suppressAutoSize={false}
                                 gridOptions={
-                                    gridProps?.gridOptions || gridOptions
+                                    resolvedGridOptions
                                 }
                                 singleClickEdit={true}
                                 enableCellTextSelection={true}
@@ -1235,8 +1274,9 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                 paginationAutoPageSize={
                                     gridProps.paginationAutoPageSize || false
                                 }
-                                rowSelection={gridProps.rowSelection || 'single'}
+                                rowSelection={agRowSelection}
                                 onCellClicked={(event: CellClickedEvent) => {
+                                    if (event.data?.isNoData) return;
                                     if (event.column.getColId() !== "checkbox-column") {
                                         event.node.setSelected(event.node.isSelected() as boolean);
                                     }
@@ -1253,10 +1293,11 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                     }
                                 }}
                                 onRowClicked={(event: RowClickedEvent) => {
+                                    if (event.data?.isNoData) return;
                                     event.node.setSelected(event.node.isSelected() as boolean, false);
                                     handleMouseEvent(event, gridRef, gridProps)
                                 }}
-                                suppressRowClickSelection={true}
+
                                 onPaginationChanged={(event: PaginationChangedEvent) => {
                                     onPaginationChanged(event, gridProps, rowData)?.then((row: unknown) => {
                                         if (Array.isArray(row)) {
@@ -1275,6 +1316,7 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                 }}
                                 rowBuffer={GridDefaults.rowBuffer}
                                 onCellMouseDown={(event: CellMouseDownEvent) => {
+                                    if (event.data?.isNoData) return;
                                     if (event.column.getColId() !== "checkbox-column") {
                                         event.node.setSelected(event.node.isSelected() as boolean);
                                     }
@@ -1283,7 +1325,7 @@ const BasicGrid = (gridProps: IBasicGrid) => {
                                 suppressHorizontalScroll={false}
                                 suppressRowVirtualisation={true}
                                 domLayout="normal"
-                                context={{ rowData: rowData, Cabling: gridProps.cablingTabelData, tableName: gridProps.tableName }}
+                                context={{ rowData: rowData, Cabling: gridProps.cablingTabelData, diagnosticLevel: gridProps.diagnosticLevel, tableName: gridProps.tableName }}
                                 loading={isLoading}
                                 suppressMaxRenderedRowRestriction={true}
                                 theme="legacy"
