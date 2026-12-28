@@ -4,6 +4,7 @@ import type { IContactDoc } from "@n20a/libfsdb";
 
 type TMyProfileAuthUser = Pick<AuthSession, "tenantNickname" | "username" | "displayName" | "email"> & {
     phoneNumber?: string | null;
+    cid?: string | null;
 };
 
 const getPhoneNumber = (authUser: TMyProfileAuthUser): string => {
@@ -13,6 +14,16 @@ const getPhoneNumber = (authUser: TMyProfileAuthUser): string => {
 
     const rawUser = authUser as AuthSession & { phoneNumber?: string | null };
     return rawUser.phoneNumber ?? "";
+};
+
+// cid is the identity the app is acting on behalf of (defaults to the signed-in user's own
+// email, but is overridden by the ?cid= launch param for an external/impersonated launch).
+// When cid differs from the signed-in user's own email, the real user's own displayName/email
+// must not leak into the profile shown for the impersonated identity.
+const isImpersonatedIdentity = (authUser: TMyProfileAuthUser): boolean => {
+    const cid = (authUser.cid ?? "").trim().toLowerCase();
+    const email = (authUser.email ?? "").trim().toLowerCase();
+    return Boolean(cid) && cid !== email;
 };
 
 const toBoolean = (value: unknown): boolean => {
@@ -30,9 +41,9 @@ const FnBuildMyProfileString = (
     const profile = {
         Company: authUser.tenantNickname ?? "",
         Login: authUser.username ?? "",
-        Name: (contact as any)?.cname || authUser.displayName || "",
-        Email: authUser.email ?? "",
-        Phone: (contact as any)?.phone || getPhoneNumber(authUser),
+        Name: (contact as any)?.cname || (isImpersonatedIdentity(authUser) ? "" : authUser.displayName) || "",
+        Email: authUser.cid || authUser.email || "",
+        Phone: (contact as any)?.phone || (isImpersonatedIdentity(authUser) ? "" : getPhoneNumber(authUser)),
         Title: contact.title ?? "",
         Department: contact.department ?? "",
         Website: contact.website ?? "",

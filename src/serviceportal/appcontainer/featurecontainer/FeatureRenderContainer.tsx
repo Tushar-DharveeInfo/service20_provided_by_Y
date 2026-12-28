@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useFirestore } from '@n20a/libfsdb';
 import { getFirebaseServices } from '@n20a/libauth';
 
-import { BuyEnums, ProfileEnums, ServicesEnums, FaqEnums, AboutEnums, UserManagementEnums } from '../../constants/Feature.ts'
+import { BuyEnums, ProfileEnums, ServicesEnums, FaqEnums, AboutEnums, UserManagementEnums, FeedbackEnums } from '../../constants/Feature.ts'
 import ErrorBoundary from '../../shared/errorboundary/ErrorBoundary.tsx'
 import { Loader } from '../../shared/loader/Loader.tsx'
 
@@ -23,23 +23,23 @@ import { ITreeNode } from '../../shared/allinterface/entity/ITreeNode.ts';
 /** Shown when a feature route has no component yet. */
 const FeaturePendingInfo = () => <p>Y will provide information.</p>
 
-
+// const Eula = lazy(() => import('../../features/buy/eula/Eula.tsx'))
 const MyProfile = lazy(() => import('../../features/profile/myprofile/MyProfile.tsx'))
 const MyActivities = lazy(() => import('../../features/profile/myactivities/MyActivities.tsx'))
 const MySubscriptions = lazy(() => import('../../features/profile/mysubscriptions/MySubscriptions.tsx'))
-const Wishlist = lazy(() => import('../../features/profile/wishlist/Wishlist.tsx'))
 
-// const Eula = lazy(() => import('../../features/buy/eula/Eula.tsx'))
 // const NetZoom = lazy(() => import('../../features/buy/netzoom/NetZoom.tsx'))
 // const VisioStencils = lazy(() => import('../../features/buy/visiostencils/VisioStencils.tsx'))
 
-// const RequestVisioStencils = lazy(() => import('../../features/services/requestvisiostencils/RequestVisioStencils.tsx'))
+const RequestVisioStencils = lazy(() => import('../../features/services/requestvisiostencils/RequestVisioStencils.tsx'))
 const RequestDeviceModelsContainer = lazy(() => import('../../features/services/requestdevicemodels/RequestDeviceModels.tsx'))
 const RequestSupport = lazy(() => import('../../features/services/requestsupport/RequestSupport.tsx'))
 
 const DownloadNetZoom = lazy(() => import('../../features/services/downloadnetzoom/DownloadNetZoom.tsx'))
 const TicketExplorerContainer = lazy(() => import('../../features/services/myrequests/MyRequests.tsx'))
 const About = lazy(() => import('../../features/about/About.tsx'))
+// const TakeSurvey = lazy(() => import('../../features/feedback/TakeSurvey.tsx'))
+// const SubmitWishlist = lazy(() => import('../../features/feedback/SubmitWishlist.tsx'))
 
 export interface IFeatureRenderContainer {
   allowFeatureToRender?: boolean;
@@ -56,11 +56,10 @@ const FeaturesWithOwnLayout: string[] = [
   ProfileEnums.MyProfile,
   ProfileEnums.MyActivities,
   ProfileEnums.MySubscriptions,
-  ProfileEnums.Wishlist,
-  BuyEnums.EULA,
-  BuyEnums.Buy, BuyEnums.Reorder,
-  BuyEnums.NetZoom,
-  BuyEnums.VisioStencils,
+  // BuyEnums.EULA,
+  // BuyEnums.Buy, BuyEnums.Reorder,
+  // BuyEnums.NetZoom,
+  // BuyEnums.VisioStencils,
   BuyEnums.Cart,
   BuyEnums.Orders,
   ServicesEnums.RequestSupport,
@@ -70,6 +69,9 @@ const FeaturesWithOwnLayout: string[] = [
   ServicesEnums.DownloadNetZoom,
 
   FaqEnums.FAQ,
+  FeedbackEnums.Feedback,
+  FeedbackEnums.TakeSurvey,
+  FeedbackEnums.SubmitWishlist,
   UserManagementEnums.UserIdentityManagement,
   AboutEnums.AboutNetZoom,
 ];
@@ -110,16 +112,6 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
   }
 
   switch (featureContainerProps.featureId) {
-    case UserManagementEnums.UserIdentityManagement:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-
-
-
-          </Suspense>
-        </ErrorBoundary>
-      );
 
     case ProfileEnums.MyProfile:
       return (
@@ -160,74 +152,6 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
         </ErrorBoundary>
       );
 
-    case ProfileEnums.Wishlist:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-            <Wishlist
-              uniqueName={'feature-profile-wishlist'}
-              featureId={featureContainerProps.featureId}
-              headerText={featureContainerProps.headerText || 'Wishlist'}
-              handleShowUserMessage={handleShowUserMessage} />
-          </Suspense>
-        </ErrorBoundary>
-      );
-
-
-    case BuyEnums.Buy:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-
-
-
-          </Suspense>
-        </ErrorBoundary>
-      );
-
-      case BuyEnums.Reorder:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-
-
-
-          </Suspense>
-        </ErrorBoundary>
-      );
-
-    case BuyEnums.EULA:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-
-
-
-          </Suspense>
-        </ErrorBoundary>
-      );
-
-    case BuyEnums.NetZoom:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-
-
-
-          </Suspense>
-        </ErrorBoundary>
-      );
-
-    case BuyEnums.VisioStencils:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-
-
-
-          </Suspense>
-        </ErrorBoundary>
-      );
 
 
      case ServicesEnums.MyRequests:
@@ -255,9 +179,7 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
       return (
         <ErrorBoundary>
           <Suspense fallback={<Loader />}>
-
-
-
+            <RequestVisioStencils />
           </Suspense>
         </ErrorBoundary>
       );

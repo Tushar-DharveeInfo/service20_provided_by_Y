@@ -29,11 +29,9 @@ const useGetFeatureLabels = (menuLabel: string): string[] => {
     );
 
     if (!menuFeature || !menuFeature._Feature) {
-        console.log("Yadav-menuLabel not found:", menuLabel);
+        console.log("Y-menuLabel not found:", menuLabel);
         return [];
     }
-
-    // console.log("Yadav-Found menu feature:", menuFeature);
 
     // Now Find all child features where MenuID matches the menu's _Feature
     return featureRecords

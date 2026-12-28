@@ -14,10 +14,11 @@ import { Stage } from './stages/IAuthorization';
 import { SplashLoader } from './stages/SplashLoader';
 import { Authentication } from './stages/Authentication';
 import ErrorBoundary from './serviceportal/shared/errorboundary/ErrorBoundary';
-
+import { IExternalLaunchParams } from './serviceportal/shared/allcommon/NzAppBootstrap';
 import NzAppService from './serviceportal/NzAppService';
 
-function App() {
+function App({launchParams}: {launchParams: IExternalLaunchParams }) 
+{
   const [isNewParam] = useState(() => new URLSearchParams(window.location.search).get("isnew"));
 
   const [currentStage, setCurrentStage] = useState<Stage>(1);
@@ -48,7 +49,7 @@ function App() {
     const channel = new BroadcastChannel('nz-tab-control');
     channel.onmessage = (event) => {
       if (event.data?.action !== 'signout-all-tabs') return;
-      if (!document.title.startsWith('NZ-')) return;
+      if (!document.title.startsWith('SM-')) return;
       window.sessionStorage.removeItem('session_variables');
       window.close();
       setTimeout(() => {

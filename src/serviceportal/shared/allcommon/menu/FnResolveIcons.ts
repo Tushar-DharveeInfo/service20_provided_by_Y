@@ -45,7 +45,9 @@ import {
     MyActivities24x24,
     Manufacturer24x24,
 
-
+    Exclamation,
+    SelectColumns24x24,
+    Notify24x24,
 
     Accessory24x24,
     Appliance24x24,
@@ -148,6 +150,10 @@ const featureIconMap: IconMap = {
     Orders24x24,
     Details24x24,
     Notes24x24,
+
+    Exclamation,
+    SelectColumns24x24,
+    Notify24x24,
 
 
 

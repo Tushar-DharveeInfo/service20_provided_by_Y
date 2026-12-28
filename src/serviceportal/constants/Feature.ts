@@ -33,7 +33,6 @@ enum ProfileEnums {
     MyProfile = "104",
     MyActivities = "106",
     MySubscriptions = "108",
-    Wishlist = "109",
 }
 
 // Buy  menu feature ids
@@ -67,6 +66,12 @@ enum DownloadEnums {
 enum FaqEnums {
     Knowledgebase = "300",
     FAQ = "302",
+}
+// Feedback menu feature ids
+enum FeedbackEnums {
+    Feedback = "700",
+    TakeSurvey = "702",
+    SubmitWishlist = "704"
 }
 
 // Client Identity menu feature ids
@@ -109,7 +114,7 @@ enum SidebarEnum {
 export {
     FeatureMenuRange, AppQA, AppQARange
     , ProfileEnums, BuyEnums, ServicesEnums, DownloadEnums
-    , FaqEnums, AboutEnums
+    , FaqEnums, FeedbackEnums, AboutEnums
     , FeatureQARange
     , KebabMenuRange,
     UserManagementEnums,
