@@ -159,6 +159,7 @@ function MainAppProvider({ children }: IAppContextWrapper) {
             }));
 
             if (!cancelled) {
+                console.log('normalized', normalized)
                 setAp(normalized as IAp[]);
             }
         };

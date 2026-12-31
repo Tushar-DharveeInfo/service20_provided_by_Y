@@ -338,6 +338,19 @@ function handleFormControlsBubbleKeyDown(event: KeyboardEvent<HTMLElement>): voi
  * Attach to a div with tabIndex={1} and onKeyDown={handleContainerKeyDown}.
  */
 function handleContainerKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    const target = event.target as HTMLElement | null;
+    if (target && isTextLikeFormField(target)) {
+        const isMultilineText = target.tagName === 'TEXTAREA' || target.isContentEditable;
+        if (
+            event.key === 'ArrowLeft' ||
+            event.key === 'ArrowRight' ||
+            event.key === 'Home' ||
+            event.key === 'End' ||
+            (isMultilineText && (event.key === 'ArrowUp' || event.key === 'ArrowDown'))
+        ) {
+            return;
+        }
+    }
     const container = event.currentTarget;
     const focusableElements = getFocusableElements(container);
     if (!focusableElements.length) {

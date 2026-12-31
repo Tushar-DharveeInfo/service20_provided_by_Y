@@ -39,7 +39,6 @@
 .nz-request-support-empty-pane {
     display: flex;
     align-items: center;
-    justify-content: center;
     height: 100%;
     width: 100%;
     color: #888888;
@@ -48,7 +47,7 @@
     background-color: var(--bg-color-main, #ffffff);
 }
 
-/* Right pane form container */
+/* Right pane form container (fixed header, scrollable form content) */
 .nz-request-support-form-container {
     display: flex;
     flex-direction: column;
@@ -56,6 +55,47 @@
     width: 100%;
     overflow: hidden;
     background-color: var(--bg-color-main, #ffffff);
+}
+
+.nz-request-support-form-container .nz-settings-lib-form-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.nz-request-support-form-container .nz-settings-lib-form-container>.nz-form-action-header {
+    flex-shrink: 0;
+}
+
+.nz-request-support-form-container .nz-settings-lib-form-container .nz-settings-lib-form-content,
+.nz-request-support-form-container .nz-settings-lib-form-container .nz-settings-lib-form-content.nz-setting-lib-form-external-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* Left pane ticket card list (from sm20 TicketCardList.css) */
+.nz-request-support-container .nz-notes-list-with-msg-box {
+    background-color: var(--bgfeaturepane1, #f5f5f5);
+    padding: var(--spacing-0);
+}
+
+.nz-request-support-container .nz-notes-list-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: var(--spacing-2, 8px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2, 8px);
+    box-sizing: border-box;
+}
+
+.nz-request-support-container .nz-ticket-card-wrapper {
+    margin-bottom: 0;
 }
 
 .nz-explorer-container {

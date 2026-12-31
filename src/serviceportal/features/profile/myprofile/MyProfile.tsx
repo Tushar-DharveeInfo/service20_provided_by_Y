@@ -164,7 +164,6 @@ const MyProfile = (myProfileProps: IMyProfile) => {
                     cname: authUser?.displayName ?? authUser?.username ?? "User",
                     email: authUser?.email ?? "",
                     phone: authUser?.phoneNumber ?? "",
-                    role: "User",
                     status: "Active",
                     contacttype: "User",
                     monitor: false,
@@ -172,7 +171,7 @@ const MyProfile = (myProfileProps: IMyProfile) => {
                     dateupdated: now,
                     monitorupdated: now,
                     ...contactUpdates,
-                });
+                } as IContactDoc);
             }
 
             if (result && result.success !== false) {

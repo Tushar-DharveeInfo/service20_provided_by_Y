@@ -17,6 +17,11 @@ import { FnConvertDateToUtcOrUtcToLocalDate } from '@n20a/libmiscfn';
 import { FnFormatTicketDate } from '../../shared/allcommon/tree/FnFormatTicketDate';
 import { FnSortStatusBarCards } from '../allcommon/FnSortStatusBarCards';
 import { FnParseJsonSafely } from '../../shared/allcommon/FnParseJsonSafely';
+import {
+    NZ_UNAUTHORIZED_EVENT,
+    consumePendingUnauthorizedDetail,
+    installGlobalUnauthorizedInterceptor,
+} from '../../shared/allcommon/basic/FnNotifyUnauthorized';
 interface IAlertProfileItem {
     GroupName: string;
     _AlertProfile: string;
@@ -82,6 +87,31 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
     const [statusBarCards, setStatusBarCards] = useState<IStatusBarItem[]>([]);
     const [isStatusBarOpen, setIsStatusBarOpen] = useState<boolean>(false);
     const [isConfirmOpen, setIsConfirmOpen] = useState<boolean>(false);
+    const isConfirmOpenRef = useRef<boolean>(false);
+    isConfirmOpenRef.current = isConfirmOpen;
+
+    const isUnauthorizedOrTokenExpiredText = (text: string): boolean => {
+        const lower = String(text ?? "").toLowerCase();
+        return (
+            lower.includes("invalid or expired token") ||
+            lower.includes("token is expired") ||
+            lower.includes("token expired") ||
+            lower.includes("unauthorized") ||
+            /\b401\b/.test(lower)
+        );
+    };
+
+    const triggerTokenExpiredPopup = useCallback((message?: string) => {
+        if (isConfirmOpenRef.current) return;
+        isConfirmOpenRef.current = true;
+        setConfirmMessage(
+            message?.trim()
+                ? `${message.trim()}. Click OK to reload the page.`
+                : "Your session has expired (Unauthorized / token expired). Click OK to reload the page."
+        );
+        setShowOkButton(true);
+        setIsConfirmOpen(true);
+    }, []);
     const [showOkButton, setShowOkButton] = useState<boolean>(false);
     const [confirmMessage, setConfirmMessage] = useState<string>("");
     const [isShowFullTitle, setIsShowFullTitle] = useState<boolean>(false);
@@ -126,116 +156,6 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
             tagName: get("tagname"),
         };
     }, [sessionContext.SessionList]);
-
-
-
-    // Ensures alert profile records are available for notification rendering.
-    // useEffect(() => {
-    //     if (mainAppContext.alertProfileRecords.length) {
-    //         alertProfileRef.current = mainAppContext.alertProfileRecords;
-    //     }
-    //     else {
-    //         mainAppContext.fetchAlertProfileRecords(statusBarContext);
-    //     }
-    // }, [mainAppContext.alertProfileRecords])
-
-    // Adds incoming alert records as status bar cards for current user visibility.
-    // useEffect(() => {
-    //     if (mainAppContext.alertRecords.length) {
-    //         const statusBarCardList: IStatusBarItem[] = [];
-    //         const currentUserName = sessionVarRef.current?.find((item) => item.VariableName === "LoginShortName");
-    //         for (let index = 0; index < mainAppContext.alertRecords.length; index++) {
-    //             const element = mainAppContext.alertRecords[index];
-    //             let userNames: string[] = [];
-    //             if (element.UsersToNotifyJson) {
-    //             }
-    //             else if (element.HTML) {
-    //                 const parser = new DOMParser();
-    //                 const doc = parser.parseFromString(element.HTML, "text/html");
-    //                 let form = doc.querySelector("#userList");
-    //                 if (form) {
-    //                     userNames = Array.from(form.querySelectorAll('input[type="hidden"]'))
-    //                         .map((input) => (input as HTMLInputElement).value);
-    //                 }
-    //             }
-    //             const isExists = statusBarCards.find((item) => item.titleData === element.AlertProfileName);
-    //             if (!isExists && currentUserName?.SessionValue && (userNames.includes(currentUserName.SessionValue) || !userNames.length)) {
-    //                 const statusBarCard: IStatusBarItem = {
-    //                     duration: element.AlertSeverity?.toLowerCase() === "critical" ? 1000 : 5000,
-    //                     cardPurpose: element.MessageSource,
-    //                     severity: element.AlertSeverity,
-    //                     titleData: element.AlertProfileName,
-    //                     _AlertQueue: element._AlertQueue,
-    //                     contentData: element.HTML,
-    //                     alertProfileID: element.AlertProfileID,
-    //                     escalationLevel: element.EscalationLevel,
-    //                     attemptCount: element.AttemptCount,
-    //                     html: element.HTML,
-    //                     lastDelivered: element.LastDelivered,
-    //                     lastUpdated: element.LastUpdated ? FnConvertDateToUtcOrUtcToLocalDate(element.LastUpdated, false, true) : undefined,
-    //                     entID: element.EntID,
-    //                     recID: element.RecID,
-    //                     messageSource: element.MessageSource
-    //                 };
-    //                 statusBarCardList.push(statusBarCard);
-    //             }
-    //         }
-    //         if (statusBarCardList.length) {
-    //             const statusBarCardLists = FnSortStatusBarCards([...statusBarCardList.reverse(), ...statusBarCards]);
-    //             setStatusBarCards(statusBarCardLists)
-    //         }
-    //     }
-    // }, [mainAppContext.alertRecords])
-
-    // Polls session-open endpoint and shows timeout cards when session expires.
-    // useEffect(() => {
-    //     let isMounted = true;
-    //     // Runs the periodic session validation API call silently.
-    //     // const runUpdateGlobalStats = () => {
-    //     //     if (!isMounted) return;
-    //     //     axiosInterceptor(
-    //     //         {
-    //     //             url: SESSION.IsSessionOpen,
-    //     //             data: {},
-    //     //             callSilently: true,
-    //     //             disableLog: true,
-    //     //             setFetchData: async (isSessionOpenResponse: unknown, status?: string, errData?: IErrorData[]) => {
-    //     //                 if (status !== "200" && errData?.length) {
-    //     //                     const statusBarContent = generateErrorMarkdown(errData);
-    //     //                     const statusBarCard: IStatusBarItem = {
-    //     //                         duration: 10000,
-    //     //                         cardPurpose: 'Timeout',
-    //     //                         severity: 'Critical',
-    //     //                         titleData: "Session Timeout",
-    //     //                         contentData: statusBarContent,
-    //     //                         _AlertQueue: "Session Timeout"
-    //     //                     };
-    //     //                     const statusBarCardLists = FnSortStatusBarCards([statusBarCard, ...statusBarCards]);
-    //     //                     setStatusBarCards(statusBarCardLists);
-    //     //                 }
-    //     //             }
-    //     //         },
-    //     //         statusBarContext
-    //     //     ).catch(err => {
-    //     //         console.warn("session expired", err);
-    //     //     });
-    //     // };
-    //     // //  run immediately
-    //     // runUpdateGlobalStats();
-    //     //  run every 10 seconds
-    //     // const intervalId = setInterval(runUpdateGlobalStats, 50000);
-    //     return () => {
-    //         isMounted = false;
-    //         // clearInterval(intervalId);
-    //     };
-    // }, []);
-
-    // Mirrors internet availability from main app context.
-    // useEffect(() => {
-    //     setIsInternetAvailable(mainAppContext.isInternetAvailable)
-    // }, [mainAppContext.isInternetAvailable])
-
-    // Mirrors lock/managed flags from current  properties.
 
 
     // Clears cached refs when status bar container unmounts.
@@ -365,79 +285,7 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
 
     // Creates error/fetch alert queue entries and status bar cards from API failures.
     useEffect(() => {
-        // Adds generated status bar content to alert queue for persistence/escalation.
-        // const callApiToAddAlertQueue = (alertProfile: IAlertProfileItem, htmlToUpdate: string) => {
-        //     axiosInterceptor(
-        //         {
-        //             url: ALERT.AddToAlertQueue,
-        //             data: {
-        //                 "alertQueueName": "",
-        //                 "messageSource": "Error",
-        //                 "message": htmlToUpdate,
-        //                 "alertSeverity": "Critical",
-        //                 "alertProfileName": alertProfile._AlertProfile,
-        //                 "entID": null,
-        //                 "entityName": ""
-        //             },
-        //             callSilently: true,
-        //             setFetchData: (
-        //                 addTableRecordApiResponse: unknown,
-        //                 status?: string
-        //             ) => {
-        //                 if (status === "200" &&
-        //                     addTableRecordApiResponse &&
-        //                     typeof addTableRecordApiResponse === "object" &&
-        //                     "alertJson" in addTableRecordApiResponse
-        //                 ) {
-        //                     try {
-        //                         const parsedData = FnParseJsonSafely(
-        //                             addTableRecordApiResponse.alertJson as string
-        //                         ) as IAlertQueueApiItem[];
-        //                         if (parsedData && Array.isArray(parsedData) && parsedData.length) {
-        //                             const statusBarCardList: IStatusBarItem[] = [];
-        //                             for (let index = 0; index < parsedData.length; index++) {
-        //                                 const element = parsedData[index];
-        //                                 const isExists = statusBarCards.find((item) => item.titleData === element.AlertProfileName && item._AlertQueue === element._AlertQueue);
-        //                                 if (!isExists && element.AlertProfileID) {
-        //                                     const statusBarCard: IStatusBarItem = {
-        //                                         duration: element.AlertSeverity?.toLowerCase() === "critical" ? 1000 : 5000,
-        //                                         cardPurpose: element.MessageSource ?? "Error",
-        //                                         severity: (element.AlertSeverity as IStatusBarItem["severity"]) ?? "Critical",
-        //                                         titleData: element.AlertProfileName ?? "",
-        //                                         _AlertQueue: element._AlertQueue ?? "",
-        //                                         contentData: element.HTML,
-        //                                         alertProfileID: element.AlertProfileID,
-        //                                         escalationLevel: element.EscalationLevel,
-        //                                         attemptCount: element.AttemptCount,
-        //                                         html: element.HTML,
-        //                                         lastDelivered: element.LastDelivered,
-        //                                         lastUpdated: element.LastUpdated ? FnConvertDateToUtcOrUtcToLocalDate(element.LastUpdated, false, true) : undefined,
-        //                                         entID: element.EntID,
-        //                                         recID: element.RecID,
-        //                                         messageSource: element.MessageSource
-        //                                     };
-        //                                     statusBarCardList.push(statusBarCard);
-        //                                 }
-        //                             }
-        //                             if (statusBarCardList.length) {
-        //                                 const statusBarCardLists = FnSortStatusBarCards([...statusBarCardList, ...statusBarCards]);
-        //                                 setStatusBarCards(statusBarCardLists)
-        //                             }
-        //                         }
-        //                     } catch (error) {
-        //                         console.error(
-        //                             "Failed to parse JSON or extract EntID:",
-        //                             error
-        //                         );
-        //                     }
-        //                 }
-        //             }
-        //         },
-        //         statusBarContext
-        //     ).catch((error) => {
-        //         console.error("Failed to add alert queue entry", error);
-        //     });
-        // }
+
         /*
          * Wraps the message in the alert profile template when one exists,
          * otherwise falls back to the plain markdown body.
@@ -485,19 +333,24 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
             });
         };
         if (FetchDataError?.length) {
-            const isSessionTimeout = FetchDataError.find((item) => item.errCode.toString() === "16");
+            const isSessionTimeout = FetchDataError.find(
+                (item) =>
+                    item.errCode?.toString() === "16" ||
+                    item.errCode?.toString() === "401"
+            );
             if (isSessionTimeout) {
-                if (isConfirmOpen)
-                    return;
-                setConfirmMessage(`${isSessionTimeout.errString} Click OK to reload the page`);
-                setShowOkButton(true);
-                setIsConfirmOpen(true);
-                return
+                triggerTokenExpiredPopup(isSessionTimeout.errString?.trim() || "Invalid or expired token");
+                return;
             }
             const statusBarContent = generateErrorMarkdown(FetchDataError);
             addErrorCard("DataError", buildCardContent("DataError", statusBarContent));
         }
         else if (FetchError?.length) {
+            const tokenError = FetchError.find((err) => isUnauthorizedOrTokenExpiredText(String(err ?? "")));
+            if (tokenError) {
+                triggerTokenExpiredPopup("Your session has expired (Invalid or expired token)");
+                return;
+            }
             // Formats network error list as markdown bullet points.
             const generateNetworkErrorMarkdown = (errors: string[]): string => {
                 if (!errors || errors.length === 0) return '';
@@ -508,7 +361,25 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
             const statusBarContent = generateNetworkErrorMarkdown(FetchError);
             addErrorCard("FetchError", buildCardContent("FetchError", statusBarContent));
         }
-    }, [FetchDataError, FetchError])
+    }, [FetchDataError, FetchError, triggerTokenExpiredPopup])
+
+    // Listen for 401 / Unauthorized events emitted by global fetch/axios interceptors
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        installGlobalUnauthorizedInterceptor();
+        const pendingDetail = consumePendingUnauthorizedDetail();
+        if (pendingDetail) {
+            triggerTokenExpiredPopup(pendingDetail);
+        }
+        const onUnauthorized = (ev: Event) => {
+            const detail = (ev as CustomEvent<string>).detail;
+            triggerTokenExpiredPopup(detail || "Your session has expired (401 Unauthorized)");
+        };
+        window.addEventListener(NZ_UNAUTHORIZED_EVENT, onUnauthorized);
+        return () => {
+            window.removeEventListener(NZ_UNAUTHORIZED_EVENT, onUnauthorized);
+        };
+    }, [triggerTokenExpiredPopup]);
 
     // Formats and appends test API results into status bar cards.
     useEffect(() => {
@@ -668,54 +539,7 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
         else if (cardItem.cardPurpose === "useraction") {
             setUserActionData(undefined);
         }
-        // if (cardItem.cardPurpose === "Error") {
-        //     const alertQueue = {
-        //         _AlertQueue: [{
-        //             AlertProfileName: cardItem.titleData,
-        //             MessageSource: cardItem.messageSource,
-        //             AlertProfileID: cardItem.alertProfileID,
-        //             EscalationLevel: cardItem.escalationLevel,
-        //             AttemptCount: cardItem.attemptCount,
-        //             AlertSeverity: cardItem.severity,
-        //             _AlertQueue: cardItem._AlertQueue,
-        //             HTML: cardItem.html,
-        //             EntityName: "AlertQueue",
-        //             IsClosed: true,
-        //             EntID: cardItem.entID,
-        //             RecID: cardItem.recID
-        //         }]
-        //     };
-        //     axiosInterceptor(
-        //         {
-        //             url: EM.AddUpdateTableRecord,
-        //             data: {
-        //                 entityName: "AlertQueue",
-        //                 jsonString: JSON.stringify(alertQueue)
-        //             },
-        //             setFetchData: (
-        //                 addTableRecordApiResponse: unknown,
-        //                 status?: string
-        //             ) => {
-        //                 if (status === "200" &&
-        //                     addTableRecordApiResponse &&
-        //                     typeof addTableRecordApiResponse === "object" &&
-        //                     "jsonStringOutput" in addTableRecordApiResponse
-        //                 ) {
-        //                     try {
-        //                     } catch (error) {
-        //                         console.error(
-        //                             "Failed to parse JSON or extract EntID:",
-        //                             error
-        //                         );
-        //                     }
-        //                 }
-        //             }
-        //         },
-        //         statusBarContext
-        //     ).catch((error) => {
-        //         console.error("Failed to close alert queue row", error);
-        //     });
-        // }
+
         // call API to set close status 
         setStatusBarCards((prevCards) =>
             prevCards.filter(
@@ -773,41 +597,7 @@ const StatusBarContainer = (statusBarContainerProps: IStatusBarContainer) => {
                     setTestApiData(undefined);
                 }
             }
-            // if (profiles.length) {
-            //     const alertQueue = {
-            //         _AlertQueue: profiles
-            //     };
-            //     axiosInterceptor(
-            //         {
-            //             url: EM.UpdateEntityRecords,
-            //             data: {
-            //                 entityName: "AlertQueue",
-            //                 jsonString: JSON.stringify(alertQueue)
-            //             },
-            //             setFetchData: (
-            //                 addTableRecordApiResponse: unknown,
-            //                 status?: string
-            //             ) => {
-            //                 if (status === "200" &&
-            //                     addTableRecordApiResponse &&
-            //                     typeof addTableRecordApiResponse === "object" &&
-            //                     "jsonStringOutput" in addTableRecordApiResponse
-            //                 ) {
-            //                     try {
-            //                     } catch (error) {
-            //                         console.error(
-            //                             "Failed to parse JSON or extract EntID:",
-            //                             error
-            //                         );
-            //                     }
-            //                 }
-            //             }
-            //         },
-            //         statusBarContext
-            //     ).catch((error) => {
-            //         console.error("Failed to close all alert queues", error);
-            //     });
-            // }
+
         }
     }
 

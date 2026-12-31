@@ -274,5 +274,4 @@ const PopupFilterForm: React.FC<IPopupFilterFormProps> = ({
 };
 
 export { PopupFilterForm };
-export type { IPopupFilterFormProps };
 export default PopupFilterForm;

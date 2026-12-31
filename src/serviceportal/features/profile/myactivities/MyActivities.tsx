@@ -5,7 +5,7 @@ import { saveAs } from 'file-saver'
 import { AgGridReact } from 'ag-grid-react'
 import type { ICellRendererParams } from 'ag-grid-community'
 import { Filter24x24 } from '@n20a/libicon'
-import { useFirestore, type IFirestoreQueryFilter } from '@n20a/libfsdb'
+import { useContactActivities, type IFirestoreOrderBy, type IFirestoreQueryFilter } from '@n20a/libfsdb'
 import { DisplayControlEnums } from '../../../shared/alldefaultprops/basic/DefaultPropsFormContainer'
 import { Label } from '../../../shared/basic/label/Label'
 import { ActionImage } from '../../../shared/basic/actionimage/ActionImage'
@@ -183,7 +183,14 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
     const mainAppContext = useMainAppContext();
     const bid = String(mainAppContext.authSession?.bid ?? '').trim();
     const cid = String(mainAppContext.authSession?.cid ?? '').trim();
-    const { queryDocuments } = useFirestore();
+    const { getActivities } = useContactActivities(bid, cid);
+    const maxLogDocs = useMemo(() => {
+        const apItem = mainAppContext.ap?.find(
+            (item) => item.apName?.toLowerCase() === 'maxlogdocs'
+        );
+        const parsed = Number(apItem?.apValue);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 200;
+    }, [mainAppContext.ap, mainAppContext.getApValue]);
 
     const [activities, setActivities] = useState<Record<string, unknown>[] | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
@@ -199,40 +206,55 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
 
     const hasCheckedInitialLoadRef = useRef(false);
     const latestFilterValuesRef = useRef<Record<string, unknown>>({});
-    const queryDocumentsRef = useRef(queryDocuments);
-    queryDocumentsRef.current = queryDocuments;
+    const bidRef = useRef(bid);
+    bidRef.current = bid;
 
-    const fetchActivitiesData = useCallback(async () => {
-        if (!bid) {
+    const fetchActivitiesData = useCallback(async (dateFilter?: { startDate?: string; endDate?: string }): Promise<Record<string, unknown>[]> => {
+        if (!bidRef.current) {
             setActivities([]);
-            return;
+            return [];
         }
         setLoading(true);
         setError(null);
         try {
-            const filters: IFirestoreQueryFilter[] | undefined = cid
-                ? [{ field: 'cid', op: '==', value: cid }]
-                : undefined;
-
-            const res = await queryDocumentsRef.current({
-                pathSegments: ['businesses', bid, 'activities'],
-                filters,
-                limit: 501,
-            });
-
-            if (res && res.success === false) {
-                setError(res.error || res.details || 'Failed to fetch activities');
-                setActivities([]);
-            } else {
-                setActivities(res?.data ?? []);
+            const filters: IFirestoreQueryFilter[] = [
+                { field: 'bid', op: '==', value: bidRef.current },
+            ];
+            if (dateFilter?.startDate?.trim()) {
+                const startTs = parseFilterDateBoundary(dateFilter.startDate.trim(), false, mainAppContext.appDateFormat);
+                if (startTs != null) {
+                    filters.push({ field: 'datecreated', op: '>=', value: new Date(startTs).toISOString() });
+                }
             }
+            if (dateFilter?.endDate?.trim()) {
+                const endTs = parseFilterDateBoundary(dateFilter.endDate.trim(), true, mainAppContext.appDateFormat);
+                if (endTs != null) {
+                    filters.push({ field: 'datecreated', op: '<=', value: new Date(endTs).toISOString() });
+                }
+            }
+
+            const data = await (getActivities as (
+                filters?: IFirestoreQueryFilter[],
+                fetchByFilter?: unknown,
+                limit?: number,
+                orderBy?: IFirestoreOrderBy,
+            ) => Promise<Record<string, unknown>[] | null>)(
+                filters,
+                undefined,
+                maxLogDocs + 1,
+                { field: 'datecreated', direction: 'desc' }
+            );
+            const rows = data ?? [];
+            setActivities(rows);
+            return rows;
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Failed to fetch activities');
             setActivities([]);
+            return [];
         } finally {
             setLoading(false);
         }
-    }, [bid, cid]);
+    }, [getActivities, maxLogDocs, mainAppContext.appDateFormat]);
 
     useEffect(() => {
         void fetchActivitiesData();
@@ -242,16 +264,16 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         if (!loading && activities !== null) {
             if (!hasCheckedInitialLoadRef.current) {
                 hasCheckedInitialLoadRef.current = true;
-                if (activities.length >= 501) {
+                if (activities.length > maxLogDocs) {
                     setIsFilterIconVisible(true);
-                    setPopupMessage("More than 500 records exist. Please use filter to refine your search.");
+                    setPopupMessage(`More than ${maxLogDocs} records exist. Please use filter to refine your search.`);
                     setIsPopupOpen(true);
                 } else {
                     setIsFilterIconVisible(false);
                 }
             }
         }
-    }, [loading, activities]);
+    }, [loading, activities, maxLogDocs]);
 
     // profileString built from appliedFilter — used to pre-populate the filter form on reopen.
     const filterProfileString = useMemo(() => {
@@ -404,10 +426,10 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         }
 
         if (appliedFilter.message?.trim()) {
-            const filterMsgStr = appliedFilter.message.trim().toLowerCase();
+            const words = appliedFilter.message.trim().toLowerCase().split(/\s+/).filter(Boolean);
             list = list.filter((row) => {
                 const msg = String(row.message || '').toLowerCase();
-                return msg.includes(filterMsgStr);
+                return words.every((w) => msg.includes(w));
             });
         }
 
@@ -418,10 +440,10 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         });
     }, [activities, appliedFilter, mainAppContext.appDateFormat]);
 
-    // Slice to display max 500 records on grid
+    // Slice to display max maxLogDocs records on grid
     const rowData = useMemo(() => {
-        return allFilteredRows.slice(0, 500);
-    }, [allFilteredRows]);
+        return allFilteredRows.slice(0, maxLogDocs);
+    }, [allFilteredRows, maxLogDocs]);
 
     const handleDownloadExcel = useCallback(() => {
         const api = gridRef.current?.api;
@@ -464,7 +486,7 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         }
     }, [rowData, myActivitiesProps, mainAppContext.appDateFormat]);
 
-    const handleApplyFilter = useCallback((_filterDataJson: string, parsedData: Record<string, unknown>) => {
+    const handleApplyFilter = useCallback(async (_filterDataJson: string, parsedData: Record<string, unknown>) => {
         const merged = { ...latestFilterValuesRef.current, ...parsedData };
         const { startDate, endDate } = extractDateRangeValues(merged);
         const message = extractFieldValue(merged, 'message').trim();
@@ -472,7 +494,8 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
         setAppliedFilter({ startDate, endDate, message });
         setIsFilterOpen(false);
 
-        let list = activities ? [...activities] : [];
+        const fetched = await fetchActivitiesData({ startDate, endDate });
+        let list = [...fetched];
         if (startDate || endDate) {
             const startTs = startDate ? parseFilterDateBoundary(startDate, false, mainAppContext.appDateFormat) : null;
             const endTs = endDate ? parseFilterDateBoundary(endDate, true, mainAppContext.appDateFormat) : null;
@@ -486,18 +509,18 @@ const MyActivities = (myActivitiesProps: IMyActivities) => {
             });
         }
         if (message) {
-            const filterMsgStr = message.toLowerCase();
+            const words = message.toLowerCase().split(/\s+/).filter(Boolean);
             list = list.filter((row) => {
                 const msg = String(row.message || '').toLowerCase();
-                return msg.includes(filterMsgStr);
+                return words.every((w) => msg.includes(w));
             });
         }
 
-        if (list.length >= 501) {
-            setPopupMessage("More than 500 records exist. Please use filter to refine your search.");
+        if (list.length > maxLogDocs) {
+            setPopupMessage(`More than ${maxLogDocs} records exist. Please use filter to refine your search.`);
             setIsPopupOpen(true);
         }
-    }, [activities, mainAppContext.appDateFormat]);
+    }, [fetchActivitiesData, maxLogDocs, mainAppContext.appDateFormat]);
 
     const showGrid = !loading && !error && rowData.length > 0;
 

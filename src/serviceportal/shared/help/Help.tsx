@@ -89,10 +89,6 @@ const Help = (helpProps: IHelp) => {
         }
     }, [helpProps.featureName, helpProps.helpTitle])
 
-    // useEffect(() => {
-    //     if (import.meta.env.DEV)
-    //         // console.log('displayFeatureName :', displayFeatureName);
-    // }, [displayFeatureName])
 
     const helpDownloadUrl = localPdfUrl;
     const helpDownloadFileName = helpDownloadUrl.split(/[\\/]/).pop() ?? 'help.pdf';

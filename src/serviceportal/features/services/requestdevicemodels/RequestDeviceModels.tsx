@@ -221,7 +221,7 @@ const RequestDeviceModelsContainer = (props: IRequestShape) => {
             statusBarContext?.setIsLoading?.(true);
             statusBarContext?.setLoadingLabel?.('Submitting ticket request...');
 
-            const result = await createTicket(newTicket as unknown as Record<string, unknown>);
+            const result = await createTicket(newTicket);
             if (result && result.success !== false) {
                 try {
                     await createActivityLogRef.current?.(`${cid || noteby} of ${bid} created ticket ${ticketid} successfully.`);

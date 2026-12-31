@@ -1,6 +1,5 @@
 
 import { IRefData } from "../../allinterface/basic/IRefData";
-import { IRefItem } from "../../context/allinterface/IMainApp";
 interface IRefItem {
     GroupName: string;
     SubGroupName: string;

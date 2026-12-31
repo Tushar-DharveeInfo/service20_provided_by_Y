@@ -1,0 +1,217 @@
+/* TicketCard.css */
+.nz-ticket-card-wrapper {
+    margin-bottom: var(--spacing-1, 6px);
+}
+
+.nz-ticket-card .nz-cardlayout-content {
+    gap: 2px;
+}
+
+.nz-ticket-card .nz-cardlayout-response-details {
+    gap: 2px;
+}
+
+/* Apps + Actions row */
+.nz-ticket-card-apps-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+    padding: 2px 0 4px 0;
+}
+
+.nz-ticket-card .nz-cardlayout-detail-row--one {
+    width: 100%;
+}
+
+.nz-ticket-card .nz-cardlayout-detail-row--one .nz-cardlayout-field-item {
+    width: 100%;
+    flex: 1 1 auto;
+}
+
+.nz-ticket-card-skus {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.nz-ticket-sku-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    height: 22px;
+    box-sizing: border-box;
+    border-radius: 11px;
+    border: 1px solid var(--primary, #2c7bb6);
+    background: transparent;
+    color: var(--primary, #2c7bb6);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    line-height: 1;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
+    user-select: none;
+}
+
+.nz-ticket-sku-chip.nz-ticket-sku-chip-icon {
+    padding: 2px 6px;
+    min-width: 26px;
+}
+
+.nz-ticket-sku-chip.nz-ticket-sku-chip-disabled,
+.nz-ticket-sku-chip:disabled {
+    border: 1px solid var(--borderandscrollbar, #ccc);
+    color: var(--textsecondary, #777);
+    background: transparent;
+    cursor: default;
+    opacity: 0.6;
+    transform: none;
+}
+
+.nz-ticket-sku-chip.nz-ticket-sku-chip-disabled .nz-ticket-sku-icon-wrapper svg,
+.nz-ticket-sku-chip:disabled .nz-ticket-sku-icon-wrapper svg {
+    filter: grayscale(80%);
+    opacity: 0.7;
+}
+
+.nz-ticket-sku-icon-wrapper {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nz-ticket-card .nz-cardlayout-detail-row--inline {
+    flex-wrap: wrap;
+    column-gap: var(--spacing-3, 12px);
+}
+
+/* Actions layout */
+.nz-ticket-card-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.nz-ticket-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    height: 20px;
+    box-sizing: border-box;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    line-height: 1;
+    background: transparent;
+    transition: all 0.15s ease-in-out;
+    user-select: none;
+}
+
+.nz-ticket-action-btn:not(:disabled):hover {
+    transform: scale(1.03);
+}
+
+.nz-ticket-action-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.nz-ticket-action-btn.nz-ticket-action-btn-icon {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    min-width: 20px;
+}
+
+/* Attachment download */
+.nz-ticket-action-btn-attach {
+    border: 1px solid var(--primary, #2c7bb6);
+    color: var(--primary, #2c7bb6);
+}
+.nz-ticket-action-btn-attach:hover {
+    background: var(--primary, #2c7bb6);
+    color: #fff;
+}
+
+/* Discard / Delete */
+.nz-ticket-action-btn-discard {
+    border: 1px solid #d9534f;
+    color: #d9534f;
+}
+.nz-ticket-action-btn-discard:hover {
+    background: #d9534f;
+    color: #fff;
+}
+
+/* Status badge */
+.nz-ticket-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    height: 20px;
+    box-sizing: border-box;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    border: 1px solid var(--borderandscrollbar, #ccc);
+    color: var(--textprimary, #333);
+    background: transparent;
+}
+
+/* Disabled neutral status button (Pending, New, Closed, NeedMoreInfo) */
+.nz-ticket-action-btn-status,
+.nz-ticket-action-btn-status:disabled {
+    border: 1px solid var(--borderandscrollbar, #ccc);
+    color: var(--textsecondary, #666);
+    background: transparent;
+    cursor: default;
+    opacity: 0.75;
+}
+
+.nz-ticket-action-btn-status:hover,
+.nz-ticket-action-btn-status:disabled:hover {
+    transform: none;
+}
+
+/* Approved / Completed (disabled green status button) */
+.nz-ticket-action-btn-completed,
+.nz-ticket-action-btn-completed:disabled {
+    border: 1px solid #28a745;
+    color: #28a745;
+    background: rgba(40, 167, 69, 0.1);
+    cursor: default;
+    opacity: 0.85;
+}
+
+.nz-ticket-action-btn-completed:hover,
+.nz-ticket-action-btn-completed:disabled:hover {
+    transform: none;
+}
+
+/* Completed ticket card background (theme-aware for both light and dark modes) */
+.nz-dynamic-card.nz-ticket-card-completed:not(.nz-dynamic-selected-card) {
+    background-color: rgba(40, 167, 69, 0.14);
+    background-color: color-mix(in srgb, #28a745 14%, var(--bgfeaturepane1, #ffffff));
+}
+
+.nz-dynamic-card.nz-ticket-card-completed:not(.nz-dynamic-selected-card):hover {
+    background-color: rgba(40, 167, 69, 0.22);
+    background-color: color-mix(in srgb, #28a745 22%, var(--bgfeaturepane1, #ffffff));
+}
+
+.nz-ticket-status-label {
+    min-width: 36px;
+    text-align: right;
+    margin-left: 2px;
+}

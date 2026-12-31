@@ -15,7 +15,6 @@ import { SearchTab } from './SearchTab';
 import { ActionLabelTabs } from '../../../shared/basic/actionlabeltabs/ActionLabelTabs';
 import { OverlayTab } from '../../../shared/basic/overlaytab/OverlayTab';
 import { PropertyTab } from './PropertyTab';
-import { formControls } from '../../../shared/allcommon/devicemodel/formControlsJsonDeviceModel';
 import { FnConvertFlatDataToHierarchyData } from '../../../shared/allcommon/tree/FnConvertFlatDataToHierarchyData';
 import { FnGetAutoExpandNodeKeys } from '../../../shared/allcommon/tree/FnGetAutoExpandNodeKeys';
 import { FnUpdateNodeWithTitleAndIcon } from '../../../shared/allcommon/tree/FnUpdateNodeWithTitleAndIcon';
@@ -227,54 +226,6 @@ const DeviceModel = (props: IDeviceModel) => {
 		},
 	};
 
-	// useEffect(() => {
-	// 	const validateDeviceUrl = async () => {
-	// 		setIsDeviceUrlValidated(false);
-	// 		if (
-	// 			!mainAppContext.isInternetAvailable ||
-	// 			!BASE_URL_DEVICE_MODEL?.trim()
-	// 		) {
-	// 			setIsDeviceURLAvailable(false);
-	// 			setIsDeviceUrlValidated(true);
-	// 			return;
-	// 		}
-	// 		try {
-	// 			await axiosInterceptorForHead({
-	// 				url: BASE_URL_DEVICE_MODEL,
-	// 				onHeadersReceived: (
-	// 					_headers: Record<string, string> | null,
-	// 					isReachable: boolean,
-	// 					error: string | unknown
-	// 				) => {
-	// 					setIsDeviceURLAvailable(isReachable);
-	// 					setIsDeviceUrlValidated(true);
-	// 					if (!isReachable) {
-	// 						console.error(
-	// 							"Remote Device Model Library is not available.",
-	// 							error
-	// 						);
-
-	// 					}
-	// 				}
-	// 			});
-
-	// 		} catch (error) {
-	// 			console.error(
-	// 				"Failed to validate Device Model URL.",
-	// 				error
-	// 			);
-	// 			setIsDeviceURLAvailable(false);
-	// 			setIsDeviceUrlValidated(true);
-	// 		}
-	// 	};
-
-	// 	void validateDeviceUrl();
-
-	// }, [
-	// 	BASE_URL_DEVICE_MODEL,
-	// 	mainAppContext.isInternetAvailable
-	// ]);
-
 	/* Device Library only when ShowOnlyLibraryRadioB (hides radios in SearchTab). */
 	useEffect(() => {
 		if (props.ShowOnlyLibraryRadioB) {
@@ -285,12 +236,7 @@ const DeviceModel = (props: IDeviceModel) => {
 	]);
 
 	const libraryDocumentSource = useMemo(() => {
-		// if (selectedRadio !== DeviceModelFEnums.NetZoomDeviceLibrary) {
-		// 	return {
-		// 		label: `API (${selectedRadio})`,
-		// 		tooltip: `Device data is loaded from the ${selectedRadio} API.`,
-		// 	};
-		// }
+
 
 		if (!isDeviceUrlValidated) {
 			return {
@@ -299,23 +245,11 @@ const DeviceModel = (props: IDeviceModel) => {
 			};
 		}
 
-		// if (
-		// 	!isDeviceURLAvailable &&
-		// 	!mainAppContext.isInternetAvailable &&
-		// 	!BASE_URL_DEVICE_MODEL?.trim()
-		// ) {
-		// 	return {
-		// 		label: 'Local Library',
-		// 		tooltip: 'Library documents are loaded from the local privatelib folder.',
-		// 	};
-		// }
-
 
 	}, [
 		selectedRadio,
 		isDeviceURLAvailable,
 		isDeviceUrlValidated,
-		// mainAppContext.isInternetAvailable,
 		BASE_URL_DEVICE_MODEL,
 	]);
 
@@ -1228,7 +1162,6 @@ const DeviceModel = (props: IDeviceModel) => {
 								{profileString && optionDataRef.current && props.selectedNode && <SearchTab
 									uniqueName="searchTab"
 									optionData={optionDataRef.current}
-									formControls={formControls}
 									profileString={profileString}
 									searchTypeValue={selectedRadio}
 									errorMessage={errorMessage}

@@ -77,23 +77,6 @@ const FqaNotes = (props: IFqaNotes) => {
 	const sessionContext = useSessionContext();
 	const mainAppContext = useMainAppContext();
 
-	const isHideAVNotes = useMemo(() => {
-		const avNotesRecord = mainAppContext?.apRecords?.find(
-			(item) =>
-				item?.Name?.toLowerCase() === "avnotes" ||
-				item?._AP?.toLowerCase() === "avnotes"
-		);
-		if (!avNotesRecord) return false;
-		const value =
-			avNotesRecord.Value !== undefined &&
-				avNotesRecord.Value !== null &&
-				avNotesRecord.Value !== ""
-				? avNotesRecord.Value
-				: avNotesRecord.DefaultAPValue;
-		const strValue = String(value ?? "").trim().toLowerCase();
-		return strValue === "1" || strValue === "true";
-	}, [mainAppContext?.apRecords]);
-
 
 	const deleteImage: IImage = {
 		uniqueName: `delete-icon`,
@@ -245,34 +228,7 @@ const FqaNotes = (props: IFqaNotes) => {
 			maxVideoRecordingTime: 60
 		};
 	};
-	useEffect(() => {
-		const setNodeDetails = async () => {
 
-			const data = await getRecordingTimes()
-			const maxAudioRecordingTime = data.maxAudioRecordingTime && Number(data.maxAudioRecordingTime || 0)
-			const maxVideoRecordingTime = data.maxVideoRecordingTime && Number(data.maxVideoRecordingTime || 0)
-
-
-
-			setNoteDetails(
-				{
-					maxAudioRecordingTime: maxAudioRecordingTime * 1000, // milliseconds, load from _ap and set here
-					maxVideoRecordingTime: maxVideoRecordingTime * 1000, // milliseconds
-
-					noteId: "1",
-					noteTitle: "",
-					notecontent: "",
-					notefile: undefined,
-					noteaudio: undefined,
-					notevideo: undefined,
-					noteCreatedAt: new Date(),
-					sendNote: sendNotes,
-					allowAudio: !isHideAVNotes,
-					allowVideo: !isHideAVNotes,
-				});
-		}
-		setNodeDetails()
-	}, [props.selectedNode, sendNotes, isHideAVNotes]);
 	const handleDownload = (base64Data: string, fileName: string) => {
 		try {
 			// Remove potential Base64 headers (e.g., "data:image/svg+xml;base64,")
@@ -634,8 +590,8 @@ const FqaNotes = (props: IFqaNotes) => {
 						})}
 					</div >
 					<div className='nz-notes-container'>
-						{!selectedItem && noteDetails && <Notes {...noteDetails} allowAudio={!isHideAVNotes}
-							allowVideo={!isHideAVNotes} sendTooltip={"Send Note"} handleDelete={handleDeleteNotes} />}
+						{!selectedItem && noteDetails && <Notes {...noteDetails} allowAudio={false}
+							allowVideo={false} sendTooltip={"Send Note"} handleDelete={handleDeleteNotes} />}
 					</div>
 				</div >
 			</div >

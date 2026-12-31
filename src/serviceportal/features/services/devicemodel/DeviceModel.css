@@ -148,3 +148,15 @@
 .nz-tabs-container {
     position: relative;
 }
+
+.request-shape-form {
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: var(--spacing-1);
+}
+
+.request-shape-form .request-shape-form__fields {
+    padding: var(--spacing-1);
+}

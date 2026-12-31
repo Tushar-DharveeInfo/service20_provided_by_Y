@@ -41,14 +41,11 @@ const RequestSupport = (props: IRequestSupportProps = {}) => {
     const [featureQAData, setFeatureQAData] = useState<IFeatureItem[]>([]);
     const [showSidebarFullWidth, setShowSidebarFullWidth] = useState<boolean>(false);
     const [isSidebar, setIsSidebar] = useState<string | undefined>("sidebarOpen");
-    const [treeData, setTreeData] = useState<ITreeNode[]>();
-    const [selectedKebabMenuExplorer] = useState<IMenuItem>();
     const [isShowSidebarIcon] = useState<boolean>(true);
 
     const mainAppContext = useMainAppContext();
     const commonVariableContext = useCommonVariableContext();
     const sessionContext = useSessionContext();
-    const selectedNodeContext = useSelectedNodeContext();
 
     const requestSupportSelectedNode = useMemo<ITreeNode>(() => ({
         key: 'request-support',
@@ -68,7 +65,6 @@ const RequestSupport = (props: IRequestSupportProps = {}) => {
         NodeType: 'RequestSupport',
     }), []);
 
-    const activeSelectedNode = props.selectedNode ?? selectedNodeInfo?.node ?? requestSupportSelectedNode;
 
     // Builds sidebar QA tabs from smFeatures (featureRecords) for the selected menu.
     useEffect(() => {

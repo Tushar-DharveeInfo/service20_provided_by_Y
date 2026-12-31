@@ -16,7 +16,7 @@ import { useServiceDataContext } from '../../../shared/context/hooks/ServiceData
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer';
-import { DownloadCartPane, type IDownloadCart } from '../../buy/buy/DownloadCartPane';
+import { type IDownloadCart } from '../../buy/buy/DownloadCartPane';
 import { useDownloadMultipleVssfiles, type IUseDownloadMultipleVssfilesOptions } from '../../../shared/allcommon/DownloadMultipleFiles';
 import { useGetStencilName } from '../../../shared/context/hooks/ServiceDataHooks';
 import { type IVssDownloadDoc } from '@n20a/libfsdb';
@@ -55,8 +55,6 @@ const EMPTY_SELECTED_NODE: ITreeNode = {
 
 //test file for handling download cart actions; note: spaces in filename are ok aslong as its not being passed in url
 //Filename:    'vssfolder-01/avssx/3Ware_3Ware-Chassis-100 IP.vssx'
-
-
 const RequestVisioStencils = (props: IRequest = {}) => {
     // console.log('props RequestVisioStencils', props)
     const [downloadCart, setDownloadCart] = useState<IDownloadCart[]>([]);
@@ -135,10 +133,6 @@ const RequestVisioStencils = (props: IRequest = {}) => {
         return tip?.tip ?? DEFAULT_HELP_TIP;
     }, [props.helpTipText, helpTipsContext.helpTipRecords, featureId]);
 
-    useEffect(() => {
-        // console.log('Download cart updated:', downloadCart);
-    }, [downloadCart]);
-
     const handleAfterDownload = (downloadedFiles: string[]) => {
         setDownloadError(null);
         console.log('Y-handleDownloadCart: Successfully downloaded files:', downloadedFiles);
@@ -163,7 +157,7 @@ const RequestVisioStencils = (props: IRequest = {}) => {
                     console.log('RequestVisioStencils: verified downloaded item:', item);
                     // Additional auditing logic can be added here if needed
 
-                    const downloadDoc: IVssDownloadDoc = {
+                    const downloadDoc = {
                         bid: bid!,
                         cid: cid!,
                         subsid: "", //mainAppContext?.userInfoAndSubscription?.subscription!,
@@ -172,7 +166,7 @@ const RequestVisioStencils = (props: IRequest = {}) => {
                         eqid: item.EQID,
                         filename: item.Filename,
                         dateused: new Date().toISOString(),
-                    };
+                    } as unknown as IVssDownloadDoc;
 
                     mainAppContext?.createDownloadDocLog?.(downloadDoc);
                     console.log('RequestVisioStencils: added download log for forensic log:', downloadDoc);
@@ -335,13 +329,13 @@ const RequestVisioStencilsContainer = (props: IRequest) => {
             bid,
             cid: cid || noteby,
             ticketid,
-            tickettype: 'Visio Stencils Request',
+            tickettype: 'Request Device Models',
             subscription: '',
             mfg,
             eqtype,
             prodno,
             moreinfo,
-            status: 'Pending',
+            status: 'New',
             daterequested: now,
             datereleased: '',
             lastupdated: now,
@@ -353,7 +347,7 @@ const RequestVisioStencilsContainer = (props: IRequest) => {
             statusBarContext?.setIsLoading?.(true);
             statusBarContext?.setLoadingLabel?.('Submitting ticket request...');
 
-            const result = await createTicket(newTicket as unknown as Record<string, unknown>);
+            const result = await createTicket(newTicket);
             if (result && result.success !== false) {
                 try {
                     await createActivityLogRef.current?.(`${cid || noteby} of ${bid} created ticket ${ticketid} successfully.`);

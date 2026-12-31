@@ -13,13 +13,16 @@ import { Image } from "../../../shared/basic/image/Image.tsx"
 import { FnFormatTicketDate } from "../../../shared/allcommon/tree/FnFormatTicketDate.ts"
 import { FilterKeywordControl } from "../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl.tsx"
 import { YesNoFormContainer } from "../../../shared/basic/yesnoformcontainer/YesNoFormContainer.tsx"
-import { useBusinessTickets, useFileDownload, useFileDelete } from "@n20a/libfsdb"
+import { useContactTickets, useFileDownload, useFileDelete } from "@n20a/libfsdb"
 import type { ITicketDoc } from "@n20a/libfsdb"
-import { useUploadRemoteFile } from "../../../shared/allcommon/UploadRemoteFileHooks.ts"
+import {
+    useUploadRemoteFile,
+    generateUniqueAttachmentFileName,
+    getCleanAttachmentFileName,
+} from "../../../shared/allcommon/UploadRemoteFileHooks.ts"
 import { useMainAppContext } from "../../../shared/context/hooks/MainAppHooks.ts"
 import { useStatusBarContext } from "../../../shared/context/hooks/StatusBarHooks.ts"
 import { IImage } from "../../../shared/allinterface/basic/IImage.ts";
-import { ActionImage } from "../../../shared/basic/actionimage/ActionImage.tsx";
 import { ITreeNode } from "../../../shared/allinterface/tree/ITreeControl.ts";
 
 interface IContactUsNotes {
@@ -95,7 +98,8 @@ function parseTicketDate(item: Record<string, any>): number {
 /**
  * Normalizes a ticket document into a uniform shape supporting ITicketDoc.
  */
-function normalizeTicketRow(raw: Record<string, any>): ITicketDoc {
+function normalizeTicketRow(rawInput: ITicketDoc | Record<string, any>): ITicketDoc {
+    const raw = rawInput as Record<string, any>;
     const text = String(raw.moreinfo ?? raw.NotesMAX ?? raw.message ?? '');
     const filename = String(raw.prodno ?? raw.filename ?? raw.FileUID ?? '');
     const ticketid = String(raw.ticketid ?? raw.id ?? raw.noteid ?? raw._noteid ?? '');
@@ -119,30 +123,8 @@ function normalizeTicketRow(raw: Record<string, any>): ITicketDoc {
     };
 }
 
-/**
- * Prepares a unique file name prefixed with "{bid}-{cid}-{yymmddhhmmss}".
- */
-function generateUniqueFileName(bid: string, cid: string, originalName: string, defaultExt = "png"): string {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const yymmddhhmmss = `${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-    let cleanName = getCleanFileName(originalName.trim());
-    if (!cleanName) {
-        cleanName = `attachment.${defaultExt}`;
-    } else if (!cleanName.includes(".")) {
-        cleanName = `${cleanName}.${defaultExt}`;
-    }
-    return `${bid}-${cid}-${yymmddhhmmss}-${cleanName}`;
-}
-
-/**
- * Strips the "{bid}-{cid}-{yymmddhhmmss}-" prefix to return the original clean file name.
- */
 function getCleanFileName(rawName: string): string {
-    if (!rawName) return "";
-    const base = rawName.split("/").pop() || rawName;
-    const match = base.match(/^[^-]+-[^-]+-\d{12}[-_]?(.*)$/);
-    return match && match[1] ? match[1] : base;
+    return getCleanAttachmentFileName(rawName);
 }
 
 
@@ -198,7 +180,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
         createTicket,
         updateTicket,
         deleteTicket,
-    } = useBusinessTickets(bid);
+    } = useContactTickets(bid, cid);
 
     const createActivityLogRef = useRef(mainAppContext.createActivityLog);
     useEffect(() => {
@@ -380,15 +362,17 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
         }
     }, [downloadSingleFile, getStoragePath, onSelectNote, statusBarContext]);
 
-    // ── LOAD: fetch from hook whenever selected node / bid changes ────────────
+    // ── LOAD: fetch from hook whenever selected node / bid / cid changes ──────
     useEffect(() => {
-        if (!bid) return;
+        if (!bid || !cid) return;
+        const normalizedCid = cid.toLowerCase();
         getTickets()
             .then((fetched) => {
                 const rows = Array.isArray(fetched) ? fetched : [];
                 // Sort ascending by date so new messages appear at the end of the list
                 const sortedRows = [...rows]
-                    .map((r) => normalizeTicketRow(r as Record<string, unknown>))
+                    .map((r) => normalizeTicketRow(r))
+                    .filter((r) => String(r.cid ?? '').trim().toLowerCase() === normalizedCid)
                     .sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
                 setNotesItems(sortedRows);
                 setOriginalNotesItems(sortedRows);
@@ -398,18 +382,20 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
             })
             .catch((err) => console.error("ContactUsNotes: getTickets failed", err));
         resetEditor();
-    }, [selectedNode, bid, resetEditor, onSelectNote, getTickets]);
+    }, [selectedNode, bid, cid, resetEditor, onSelectNote, getTickets]);
 
     // ── keep local list in sync when hook re-fetches ──────────────────────────
     useEffect(() => {
-        if (!Array.isArray(tickets)) return;
+        if (!Array.isArray(tickets) || !cid) return;
+        const normalizedCid = cid.toLowerCase();
         // Sort ascending by date so new messages appear at the end of the list
         const sortedRows = [...tickets]
-            .map((item) => normalizeTicketRow(item as Record<string, unknown>))
+            .map((item) => normalizeTicketRow(item))
+            .filter((item) => String(item.cid ?? '').trim().toLowerCase() === normalizedCid)
             .sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
         setNotesItems(sortedRows);
         setOriginalNotesItems(sortedRows);
-    }, [tickets]);
+    }, [tickets, cid]);
 
     // ── SAVE / UPDATE ─────────────────────────────────────────────────────────
     const sendNotes = useCallback(async (message: INote) => {
@@ -446,7 +432,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                 uploadedFileName = existingFileName;
             } else {
                 const defaultExt = message.notevideo ? "mp4" : message.noteaudio ? "webm" : "png";
-                uploadedFileName = generateUniqueFileName(bid, cid, rawFileName, defaultExt);
+                uploadedFileName = generateUniqueAttachmentFileName(rawFileName, defaultExt);
 
                 setFileUploading(true);
                 statusBarContext?.setIsLoading?.(true);
@@ -540,7 +526,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
             bid,
             cid: cid || noteby,
             ticketid,
-            tickettype: 'Contact Us',
+            tickettype: 'Request Support',
             subscription: '',
             mfg: '',
             eqtype: selectedNode?.NodeType ?? 'ContactUs',
@@ -558,7 +544,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
         setOriginalNotesItems((prev) => [...prev, newTicket]);
         resetEditor();
 
-        const result = await createTicket(newTicket as unknown as Record<string, unknown>);
+        const result = await createTicket(newTicket);
         if (result && result.success !== false) {
             await createActivityLogRef.current?.(`${cid || noteby} of ${bid} created ticket ${ticketid} successfully.`);
         } else {
@@ -717,18 +703,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                                     style={{ cursor: "pointer" }}
                                 >
                                     <div className="nz-node-list-delete">
-                                        {/* <ActionImage
-                                            image={deleteImage}
-                                            w="var(--node_height)"
-                                            h="var(--node_height)"
-                                            uniqueName={`${uniqueName}-delete-${index}`}
-                                            actionCode="delete"
-                                            disabled={false}
-                                            handleMouse={(e) => {
-                                                e?.stopPropagation?.();
-                                                handleDelete(item);
-                                            }}
-                                        /> */}
+
                                         <div className="nz-note-date">
                                             <Label
                                                 uniqueName={`${uniqueName}-date-${index}`}
@@ -804,17 +779,18 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                                 style={{
                                     background: 'none',
                                     border: 'none',
-                                    color: 'var(--theme-text-color, #666)',
+                                    color: 'blue',
                                     cursor: 'pointer',
                                     fontSize: '12px',
                                     textDecoration: 'underline',
                                     padding: 0,
                                     position: 'absolute',
                                     marginRight: 12,
-                                    right: 0,
+                                    right: '5px',
+                                    marginTop: '5px',
                                 }}
                             >
-                                Cancel
+                                Clear
                             </button>
                         )}
                         {noteDetails && (

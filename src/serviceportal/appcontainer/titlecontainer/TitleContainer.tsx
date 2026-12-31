@@ -142,8 +142,6 @@ const TitleContainer = (titleContainerProps: ITitleContainer) => {
 
             {menuImageObject && <MenuImage {...menuImageObject}
                 handleMouse={handleMouse}
-            // handleMouseEnter={!menuImageClick ? handleMouse : undefined} //uncomment if you want to allow hover to open menu when menuImageClick is false
-
             />}
             {appqaData && <AppQaMenuContainer
                 uniqueName="appqa-menu-container"

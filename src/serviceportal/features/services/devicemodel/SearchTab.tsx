@@ -25,8 +25,6 @@ interface ISearchTab {
 	searchText: string | undefined;
 	/** Selected search source radio value. */
 	searchTypeValue: string;
-	/** Legacy form control definitions (CascadingComboForm uses optionConfig instead). */
-	formControls: IControl[];
 	/** Current filter profile passed to CascadingComboForm. */
 	profileString?: IDeviceModelProfileString;
 	featureId?: string;

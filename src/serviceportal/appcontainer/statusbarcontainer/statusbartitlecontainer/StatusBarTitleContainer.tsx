@@ -115,25 +115,7 @@ const StatusBarTitleContainer = (statusBarTitleContainerProps: IStatusBarTitleCo
                         statusBarTitleContainerProps.handleOpenCloseStatusBar();
                     }}
                 />}
-                {/* {!statusBarTitleContainerProps.cardsCount && (
-                    <>
-                        {!statusBarTitleContainerProps.isInternetAvailable && (
-                            <Image
-                                uniqueName="no-internet-i"
-                                source={<NoInternet
-                                    size={FnGetCssVariable('--image-size-1')}
-                                    fill='none'
-                                    strokeWidth={1}
-                                />}
-                                type="svg"
-                                w="var(--image-size-1)"
-                                h="var(--image-size-1)"
-                                tooltip="No Internet Found"
-                            />
-                        )}
 
-                    </>
-                )} */}
 
                 <div className='nz-statusbar-title-content'>
                     {!isOpen ? titleContent : `Notification${cardsCount > 0 ? ` (${cardsCount}${criticalAlertCount ? `, Critical : ${criticalAlertCount}` : ""})` : ""}`}

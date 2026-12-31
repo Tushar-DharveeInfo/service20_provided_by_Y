@@ -38,9 +38,6 @@ const FeatureContainer = (featureContainerProps: IFeatureContainer) => {
         && FeaturesWithOwnLayout.includes(featureContainerProps.featureId);
 
     const mainAppContext = useMainAppContext();
-    const commonVariableContext = useCommonVariableContext();
-    const sessionContext = useSessionContext();
-
     const containerDivRef = useRef<HTMLDivElement | null>(null);
     const yesNoDialogContainerRef = useRef<HTMLDivElement | undefined>(undefined);
     const mousePositionRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -67,28 +64,6 @@ const FeatureContainer = (featureContainerProps: IFeatureContainer) => {
             }
         };
     }, []);
-
-    // useEffect(() => {
-    //     const basicRoleSession = sessionContext.SessionList?.find(
-    //         (item) => item.VariableName === "LoginUserBasicRoleName"
-    //     );
-    //     const newDiagnosticLevel = commonVariableContext.diagnosticLevel ?? "0";
-    //     const newBasicRole = basicRoleSession?.SessionValue ?? "";
-    //     if (
-    //         commonVariableContext.sessionVarsForTreeNode?.diagnosticLevel !== newDiagnosticLevel ||
-    //         commonVariableContext.sessionVarsForTreeNode?.basicRole !== newBasicRole
-    //     ) {
-    //         commonVariableContext.setSessionVarsForTreeNode?.({
-    //             diagnosticLevel: newDiagnosticLevel,
-    //             basicRole: newBasicRole,
-    //         });
-    //     }
-    // }, [
-    //     sessionContext.SessionList,
-    //     commonVariableContext.diagnosticLevel,
-    //     commonVariableContext.sessionVarsForTreeNode?.diagnosticLevel,
-    //     commonVariableContext.sessionVarsForTreeNode?.basicRole
-    // ]);
 
     useEffect(() => {
         const toggleDisplay = (el: Element | null, showValue = "block") => {

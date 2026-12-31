@@ -86,4 +86,37 @@ const useUploadRemoteFile = (): IUseUploadRemoteFileResult => {
     return { upload, uploading, progress, error }
 }
 
-export { useUploadRemoteFile }
+const UUID_PREFIX_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-(.*)$/i
+const LEGACY_PREFIX_REGEX = /^[^-]+-[^-]+-\d{12}[-_]?(.*)$/
+
+const createAttachmentUuid = (): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID()
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = Math.floor(Math.random() * 16)
+        const v = c === 'x' ? r : (r & 0x3) | 0x8
+        return v.toString(16)
+    })
+}
+
+const getCleanAttachmentFileName = (rawName: string): string => {
+    if (!rawName) return ''
+    const base = rawName.split('/').pop()?.split('\\').pop() || rawName
+    const uuidMatch = base.match(UUID_PREFIX_REGEX)
+    if (uuidMatch) return uuidMatch[1]
+    const legacyMatch = base.match(LEGACY_PREFIX_REGEX)
+    return legacyMatch && legacyMatch[1] ? legacyMatch[1] : base
+}
+
+const generateUniqueAttachmentFileName = (originalName: string, defaultExt = 'png'): string => {
+    let cleanName = getCleanAttachmentFileName(originalName).trim()
+    if (!cleanName) {
+        cleanName = `attachment.${defaultExt}`
+    } else if (!cleanName.includes('.')) {
+        cleanName = `${cleanName}.${defaultExt}`
+    }
+    return `${createAttachmentUuid()}-${cleanName}`
+}
+
+export { useUploadRemoteFile, generateUniqueAttachmentFileName, getCleanAttachmentFileName }

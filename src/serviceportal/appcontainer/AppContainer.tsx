@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { IMainMenu, IMenuItem } from '../shared/allinterface/menu/IMainMenu'
 import './AppContainer.css'
 
@@ -7,13 +7,10 @@ import { FeatureRouteContainer } from "./featurecontainer/FeatureRouteContainer"
 import { TitleContainer } from "./titlecontainer/TitleContainer"
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { FnGenerateUID } from '../shared/allcommon/settingsform/FnGenerateUID'
-import { AppQA, FeatureMenuRange } from '../constants/Feature'
+import { AppQA } from '../constants/Feature'
 import { useSessionContext } from '../shared/context/hooks/SessionHooks'
-import { ISession } from '../shared/context/allinterface/ISession'
 import { FnGetSessionVariableFromStorage } from '../shared/allcommon/basic/FnGetSessionVariableFromStorage'
 import { useMainAppContext } from '../shared/context/hooks/MainAppHooks'
-import { IFeatureItem } from '../shared/context/allinterface/IMainApp'
-import { FnUpdateFeatureLabelFromSession } from '../shared/allcommon/basic/FnUpdateFeatureLabelFromSession'
 import { MainMenu } from '../shared/menu/mainmenu/MainMenu'
 import { useFirestore } from '@n20a/libfsdb'
 import { FnDistinctProductKeys } from '../shared/allcommon/FnDistinctValues'
@@ -38,8 +35,6 @@ const isMenuItem = (item: unknown): item is IMenuItem => {
 };
 
 const AppContainer = (appContainerProps: IAppContainer) => {
-    const [searchParams] = useSearchParams();
-
     const [selectedFeatureData, setSelectedFeatureData] = useState<IMenuItem | null>(null);
     const [selectedAppQAData, setSelectedAppQAData] = useState<IMenuItem | null>(null);
     const [isOpen, setIsOpen] = useState<boolean>(true);

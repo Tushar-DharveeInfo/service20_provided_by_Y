@@ -11,6 +11,7 @@ import { FnFormatTicketDate } from '../../../shared/allcommon/tree/FnFormatTicke
 import { useBusinessTickets, useFileDelete } from '@n20a/libfsdb';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
+import { useServiceDataContext } from '../../../shared/context/hooks/ServiceDataHooks';
 import { FnHideShowSaveIconForForm } from '../../../shared/allcommon/basic/FnHideShowSaveIconForForm';
 import type { INoteItems } from '../../../shared/allinterface/sidebar/IFqaNotes';
 import type { ITicketDoc } from '@n20a/libfsdb';
@@ -37,68 +38,167 @@ interface IRequestSupportFormProps {
     onTicketDeleted?: (ticketId: string) => void;
 }
 
-const isClosedStatus = (status?: string | null): boolean => {
+const TICKET_TYPE_OPTIONS: Array<{ label: string; value: string }> = [
+    { label: 'Request Device Models', value: 'Request Device Models' },
+    { label: 'Request Support', value: 'Request Support' },
+];
+
+const REQUEST_SUPPORT_HIDDEN_FIELDS = new Set<string>([
+    'EQID',
+    'Manufacturer',
+    'MfgProdLine',
+    'MfgEqtype',
+    'MfgProdNo',
+]);
+
+const isRequestSupportTicketType = (ticketType?: string | null): boolean =>
+    String(ticketType ?? '').trim().toLowerCase() === 'request support';
+
+const isClosedOrCompletedStatus = (status?: string | null): boolean => {
     if (!status) return false;
-    return status.trim().toLowerCase() === 'closed';
+    const clean = status.trim().toLowerCase().replace(/[-_\s]+/g, '');
+    return clean === 'close' || clean === 'closed' || clean === 'completed';
 };
 
-const createSupportControl = (
-    name: string,
-    label: string,
-    sortOrder: number,
-    displayControl: DisplayControlEnums,
-    displayGroupControl: string = 'Request Details',
-    isEditable: boolean = false,
-    isRequired: number = 0,
-    options?: { label: string; value: string }[]
-): IControl => ({
-    CanChange: isEditable ? 1 : 0,
-    IsRequired: isRequired,
-    GroupName: 'RequestSupport',
-    GroupNameDesc: displayGroupControl,
-    SubGroupEntID: '',
-    SubGroupName: 'FormControl',
-    SubGroupNameDesc: '',
-    _AP: name,
-    PropertyLabel: label,
-    NameDesc: label,
-    DefaultAPValue: '',
-    Value: '',
-    ValueDesc: '',
-    SortOrder: sortOrder,
-    MaxInstances: 0,
-    InputMask: '',
-    RegEx: '',
-    DisplayGroupControl: displayGroupControl,
-    DisplayControl: displayControl,
-    ChangeEvent: '',
-    Secured: false,
-    IsNZ: true,
-    EntID: '',
-    RecID: '',
-    LastUpdated: '',
-    EntityName: 'ContactUs',
-    Name: name,
-    disabled: !isEditable,
-    IsReadOnly: !isEditable,
-    Options: options,
-});
+function extractControlString(val: unknown): string {
+    if (val && typeof val === 'object' && 'value' in val) {
+        return String((val as { value?: unknown }).value ?? '').trim();
+    }
+    return String(val ?? '').trim();
+}
 
-const buildSupportControls = (status?: string | null): IControl[] => {
-    const isClosed = isClosedStatus(status);
-    const allowEditNotes = !isClosed;
+type ITicketDetailField = {
+    ticketKey?: keyof ITicketDoc;
+    formName: string;
+    label: string;
+    displayControl: DisplayControlEnums;
+    sortOrder: number;
+    formatAsDate?: boolean;
+    editable?: boolean;
+    options?: Array<{ label: string; value: string }>;
+    getValue?: (
+        ticket: ITicketDoc,
+        lookups: { businessName: string; contactName: string; email: string }
+    ) => unknown;
+};
 
-    return [
-        createSupportControl('UserName', 'Ticket', 1, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('LastUpdated', 'Last Updated', 2, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('Status', 'Status', 3, DisplayControlEnums.TextControl, 'Request Details', false),
-        createSupportControl('NotesMAX', 'Notes / Description', 4, DisplayControlEnums.TextareaControl, 'Request Details', allowEditNotes),
-    ];
+const TICKET_FIELD_DEFS: ITicketDetailField[] = [
+    { ticketKey: 'ticketid', formName: 'Ticket', label: 'Ticket', displayControl: DisplayControlEnums.TextControl, sortOrder: 1, getValue: (t) => t.ticketid },
+    { ticketKey: 'status', formName: 'Status', label: 'Status', displayControl: DisplayControlEnums.TextControl, sortOrder: 2, getValue: (t) => t.status },
+    { ticketKey: 'tickettype', formName: 'TicketType', label: 'Ticket Type', displayControl: DisplayControlEnums.ComboBoxControl, sortOrder: 3, editable: true, options: TICKET_TYPE_OPTIONS, getValue: (t) => t.tickettype },
+    { ticketKey: 'bid', formName: 'Business', label: 'Business', displayControl: DisplayControlEnums.TextControl, sortOrder: 4, getValue: (t, lookups) => lookups.businessName || t.bid },
+    { ticketKey: 'cid', formName: 'Contact', label: 'Contact', displayControl: DisplayControlEnums.TextControl, sortOrder: 5, getValue: (t, lookups) => lookups.contactName || t.cid },
+    { formName: 'Email', label: 'Email', displayControl: DisplayControlEnums.TextControl, sortOrder: 6, getValue: (_t, lookups) => lookups.email },
+    { ticketKey: 'subscription', formName: 'Subscription', label: 'Subscription', displayControl: DisplayControlEnums.TextControl, sortOrder: 7, getValue: (t) => t.subscription },
+    {
+        ticketKey: 'eqid',
+        formName: 'EQID',
+        label: 'EQID',
+        displayControl: DisplayControlEnums.TextControl,
+        sortOrder: 8,
+        getValue: (t) => t.eqid ?? (t as ITicketDoc & { EQID?: string }).EQID ?? '',
+    },
+    {
+        ticketKey: 'mfg',
+        formName: 'Manufacturer',
+        label: 'Manufacturer',
+        displayControl: DisplayControlEnums.TextControl,
+        sortOrder: 9,
+        getValue: (t) => t.mfg ?? '',
+    },
+    {
+        formName: 'MfgProdLine',
+        label: 'MfgProdLine',
+        displayControl: DisplayControlEnums.TextControl,
+        sortOrder: 10,
+        getValue: (t) => {
+            const extra = t as ITicketDoc & { MfgProdLine?: string; mfgprodline?: string };
+            return extra.MfgProdLine ?? extra.mfgprodline ?? '';
+        },
+    },
+    {
+        ticketKey: 'eqtype',
+        formName: 'MfgEqtype',
+        label: 'MfgEqtype',
+        displayControl: DisplayControlEnums.TextControl,
+        sortOrder: 11,
+        getValue: (t) => {
+            const extra = t as ITicketDoc & { MfgEqtype?: string; mfgeqtype?: string };
+            return extra.MfgEqtype ?? extra.mfgeqtype ?? t.eqtype ?? '';
+        },
+    },
+    {
+        ticketKey: 'prodno',
+        formName: 'MfgProdNo',
+        label: 'Product No',
+        displayControl: DisplayControlEnums.TextControl,
+        sortOrder: 12,
+        getValue: (t) => {
+            const extra = t as ITicketDoc & { MfgProdNo?: string; mfgprodno?: string; ProdNo?: string; prodNo?: string };
+            return extra.MfgProdNo ?? extra.mfgprodno ?? extra.ProdNo ?? extra.prodNo ?? t.prodno ?? '';
+        },
+    },
+    { ticketKey: 'moreinfo', formName: 'MoreInfo', label: 'More Info', displayControl: DisplayControlEnums.TextareaControl, sortOrder: 13, editable: true, getValue: (t) => t.moreinfo },
+    { ticketKey: 'daterequested', formName: 'RequestedOn', label: 'Date Requested', displayControl: DisplayControlEnums.TextControl, sortOrder: 14, formatAsDate: true, getValue: (t) => t.daterequested },
+    { ticketKey: 'datereleased', formName: 'ReleasedOn', label: 'Date Released', displayControl: DisplayControlEnums.TextControl, sortOrder: 15, formatAsDate: true, getValue: (t) => t.datereleased },
+    { ticketKey: 'lastupdated', formName: 'LastUpdated', label: 'Last Updated', displayControl: DisplayControlEnums.TextControl, sortOrder: 16, formatAsDate: true, getValue: (t) => t.lastupdated },
+];
+
+function toProfileValue(field: ITicketDetailField, value: unknown): string {
+    if (field.formatAsDate) {
+        return FnFormatTicketDate(value as Date | string);
+    }
+    return value == null ? '' : String(value);
+}
+
+const buildSupportControls = (status?: string | null, hideEqidFields = true): IControl[] => {
+    const isReadOnly = isClosedOrCompletedStatus(status);
+    return TICKET_FIELD_DEFS
+        .filter((field) => !(hideEqidFields && REQUEST_SUPPORT_HIDDEN_FIELDS.has(field.formName)))
+        .map((field) => {
+            const isEditable = !isReadOnly && Boolean(field.editable);
+            const displayControl = isEditable
+                ? field.displayControl
+                : field.displayControl === DisplayControlEnums.TextareaControl
+                    ? DisplayControlEnums.TextareaControl
+                    : DisplayControlEnums.TextControl;
+            return {
+                CanChange: isEditable ? 1 : 0,
+                IsRequired: 0,
+                GroupName: 'TicketDetails',
+                GroupNameDesc: 'Ticket Details',
+                SubGroupEntID: '',
+                SubGroupName: 'FormControl',
+                SubGroupNameDesc: '',
+                _AP: field.formName,
+                PropertyLabel: field.label,
+                NameDesc: field.label,
+                DefaultAPValue: '',
+                Value: '',
+                ValueDesc: '',
+                SortOrder: field.sortOrder,
+                MaxInstances: 0,
+                InputMask: '',
+                RegEx: '',
+                DisplayGroupControl: 'Ticket Details',
+                DisplayControl: displayControl,
+                ChangeEvent: '',
+                Secured: false,
+                IsNZ: false,
+                EntID: field.formName,
+                RecID: field.formName,
+                LastUpdated: '',
+                EntityName: 'Ticket',
+                Name: field.formName,
+                disabled: !isEditable,
+                IsReadOnly: !isEditable,
+                Options: field.options,
+            };
+        });
 };
 
 const RequestSupportForm = ({
     uniqueName = 'request-support-form',
-    selectedNote,
     selectedTicket,
     onSave,
     onTicketUpdated,
@@ -106,6 +206,7 @@ const RequestSupportForm = ({
 }: IRequestSupportFormProps) => {
     const mainAppContext = useMainAppContext();
     const { setIsLoading, setLoadingLabel } = useStatusBarContext();
+    const serviceDataContext = useServiceDataContext();
     const authSession = mainAppContext.authSession;
     const bid = String(authSession?.bid ?? '').trim();
     const cid = String(authSession?.cid ?? '').trim();
@@ -123,85 +224,90 @@ const RequestSupportForm = ({
         return `${bucketName}/${baseFolder}/smfiles/tickets/${filename}`;
     }, [bucketName, baseFolder]);
 
-    // Unify either selectedTicket or selectedNote into a standard display record
-    const activeItem = useMemo(() => {
-        if (selectedTicket) {
-            return {
-                id: selectedTicket.ticketid,
-                UserName: selectedTicket.ticketid || 'Ticket',
-                LastUpdated: selectedTicket.lastupdated || selectedTicket.daterequested || '',
-                Status: selectedTicket.status || 'Pending',
-                NotesType: selectedTicket.tickettype || 'Support Request',
-                EntityName: selectedTicket.mfg || selectedTicket.subscription || 'Ticket',
-                NodeType: selectedTicket.eqtype || 'Support',
-                NotesMAX: selectedTicket.moreinfo || '',
-                FileUID: selectedTicket.prodno || '',
-            };
-        }
-        if (selectedNote) {
-            return {
-                id: `${selectedNote.LastUpdated ?? ''}-${selectedNote.UserName ?? ''}`,
-                UserName: selectedNote.UserName ?? '',
-                LastUpdated: selectedNote.LastUpdated ?? '',
-                Status: selectedNote.Status ?? 'Accepted',
-                NotesType: selectedNote.NotesType ?? 'Message',
-                EntityName: selectedNote.EntityName ?? 'ContactUs',
-                NodeType: selectedNote.NodeType ?? 'ContactUs',
-                NotesMAX: selectedNote.NotesMAX ?? '',
-                FileUID: selectedNote.FileUID ?? '',
-            };
-        }
-        return null;
-    }, [selectedTicket, selectedNote]);
+    const isReadOnly = isClosedOrCompletedStatus(selectedTicket?.status);
+    const hideEqidFields = isRequestSupportTicketType(selectedTicket?.tickettype ?? 'Request Support');
+    const controls = useMemo(
+        () => buildSupportControls(selectedTicket?.status, hideEqidFields),
+        [selectedTicket?.status, hideEqidFields]
+    );
 
-    const isClosed = isClosedStatus(activeItem?.Status);
-    const controls = useMemo(() => buildSupportControls(activeItem?.Status), [activeItem?.Status]);
-
-    // Converts selected card into profile JSON string
-    const profileString = useMemo(() => {
-        if (!activeItem) return '';
-        const profileData: IRequestSupportFormData = {
-            UserName: activeItem.UserName,
-            LastUpdated: FnFormatTicketDate(activeItem.LastUpdated) || activeItem.LastUpdated,
-            Status: activeItem.Status,
-            NotesType: activeItem.NotesType,
-            EntityName: activeItem.EntityName,
-            NodeType: activeItem.NodeType,
-            NotesMAX: activeItem.NotesMAX,
-            FileUID: activeItem.FileUID,
+    const lookups = useMemo(() => {
+        if (!selectedTicket) {
+            return { businessName: '', contactName: '', email: '' };
+        }
+        const tBid = String(selectedTicket.bid ?? '').trim().toLowerCase();
+        const tCid = String(selectedTicket.cid ?? '').trim().toLowerCase();
+        const contact = (serviceDataContext?.contacts ?? []).find((row) => {
+            const rBid = String(row.bid ?? '').trim().toLowerCase();
+            const rCid = String(row.cid ?? '').trim().toLowerCase();
+            return rCid === tCid && (!rBid || !tBid || rBid === tBid);
+        });
+        const sessionBname = String((authSession as Record<string, unknown> | undefined)?.bname ?? '').trim();
+        return {
+            businessName: sessionBname || selectedTicket.bid || '',
+            contactName: contact?.cname ?? selectedTicket.cid ?? '',
+            email: contact?.email ?? '',
         };
-        return JSON.stringify([profileData]);
-    }, [activeItem]);
+    }, [selectedTicket, serviceDataContext?.contacts, authSession]);
+
+    const profileString = useMemo(() => {
+        if (!selectedTicket) return '';
+        const profile: Record<string, string> = {};
+        TICKET_FIELD_DEFS.forEach((field) => {
+            const rawVal = field.getValue
+                ? field.getValue(selectedTicket, lookups)
+                : (field.ticketKey ? selectedTicket[field.ticketKey] : '');
+            profile[field.formName] = toProfileValue(field, rawVal);
+        });
+        return JSON.stringify([profile]);
+    }, [selectedTicket, lookups]);
 
     const handleSaveForm = useCallback(async (profileDataJson: string) => {
-        let parsedData: Record<string, unknown> = {};
+        let parsed: Record<string, unknown> = {};
         try {
-            const parsed = JSON.parse(profileDataJson);
-            parsedData = Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : parsed;
+            const raw = JSON.parse(profileDataJson);
+            parsed = Array.isArray(raw) && raw.length > 0 ? raw[0] : raw;
         } catch {
-            parsedData = { raw: profileDataJson };
+            parsed = { raw: profileDataJson };
         }
 
+        const source =
+            parsed.TableSections && typeof parsed.TableSections === 'object'
+                ? ((Object.values(parsed.TableSections)[0] as Record<string, unknown>) ?? parsed)
+                : parsed;
+
         const newNotes = String(
-            parsedData.NotesMAX ??
-            parsedData['Request Details_NotesMAX'] ??
-            parsedData.moreinfo ??
-            parsedData.message ??
+            source.MoreInfo ??
+            source.moreinfo ??
+            source['Ticket Details_MoreInfo'] ??
+            source.NotesMAX ??
+            source['Request Details_NotesMAX'] ??
+            source.message ??
             ''
         ).trim();
+
+        const newTicketType =
+            source.TicketType !== undefined
+                ? extractControlString(source.TicketType)
+                : source.tickettype !== undefined
+                    ? extractControlString(source.tickettype)
+                    : undefined;
 
         if (selectedTicket?.ticketid) {
             const ticketIdToUpdate = selectedTicket.ticketid;
             const now = new Date().toISOString();
-            const updatePayload = {
+            const updatePayload: Record<string, unknown> = {
                 moreinfo: newNotes,
                 lastupdated: now,
                 monitorupdated: now,
             };
+            if (newTicketType) {
+                updatePayload.tickettype = newTicketType;
+            }
 
             setIsLoading(true);
             try {
-                const result = await updateTicket(ticketIdToUpdate, updatePayload as unknown as Record<string, unknown>);
+                const result = await updateTicket(ticketIdToUpdate, updatePayload);
                 if (result && result.success !== false) {
                     FnHideShowSaveIconForForm('hide');
                     try {
@@ -214,6 +320,7 @@ const RequestSupportForm = ({
                     const updatedTicket: ITicketDoc = {
                         ...selectedTicket,
                         moreinfo: newNotes,
+                        tickettype: newTicketType || selectedTicket.tickettype,
                         lastupdated: now,
                         monitorupdated: now,
                     };
@@ -231,11 +338,11 @@ const RequestSupportForm = ({
         }
 
         if (onSave) {
-            onSave(parsedData as unknown as IRequestSupportFormData);
+            onSave(parsed as unknown as IRequestSupportFormData);
         }
     }, [selectedTicket, updateTicket, bid, cid, mainAppContext, onTicketUpdated, onSave, setIsLoading]);
 
-    const handleDeleteIconClick = useCallback((e?: React.MouseEvent) => {
+    const handleDeleteIconClick = useCallback((e?: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) => {
         e?.stopPropagation?.();
         setIsDeleteOpen(true);
     }, []);
@@ -243,13 +350,12 @@ const RequestSupportForm = ({
     const handleConfirmDeleteYes = useCallback(async () => {
         setIsDeleteOpen(false);
 
-        const ticketIdToDelete = selectedTicket?.ticketid || activeItem?.id;
+        const ticketIdToDelete = selectedTicket?.ticketid;
         if (!ticketIdToDelete) return;
 
         const rawFileName = String(
             selectedTicket?.prodno ||
-            (selectedTicket as Record<string, any>)?.filename ||
-            activeItem?.FileUID ||
+            (selectedTicket as unknown as Record<string, unknown>)?.filename ||
             ''
         ).trim();
 
@@ -257,10 +363,8 @@ const RequestSupportForm = ({
         setLoadingLabel?.('Deleting ticket...');
 
         try {
-            // 1. Delete Ticket document from Firestore
             const result = await deleteTicket(ticketIdToDelete);
             if (result && result.success !== false) {
-                // 2. Delete attached file from cloud storage if present
                 if (rawFileName && !rawFileName.startsWith('sample-file-')) {
                     try {
                         setLoadingLabel?.('Deleting attachment...');
@@ -271,7 +375,6 @@ const RequestSupportForm = ({
                     }
                 }
 
-                // 3. Create activity log for deleting ticket
                 try {
                     await mainAppContext.createActivityLog(
                         `${cid} of ${bid} deleted ticket ${ticketIdToDelete} successfully.`
@@ -280,7 +383,6 @@ const RequestSupportForm = ({
                     console.error('RequestSupportForm: createActivityLog failed on delete', logErr);
                 }
 
-                // 4. Notify parent
                 if (onTicketDeleted) {
                     onTicketDeleted(ticketIdToDelete);
                 }
@@ -293,7 +395,7 @@ const RequestSupportForm = ({
             setIsLoading(false);
             setLoadingLabel?.(undefined);
         }
-    }, [selectedTicket, activeItem, deleteTicket, getStoragePath, deleteFiles, mainAppContext, cid, bid, onTicketDeleted, setIsLoading, setLoadingLabel]);
+    }, [selectedTicket, deleteTicket, getStoragePath, deleteFiles, mainAppContext, cid, bid, onTicketDeleted, setIsLoading, setLoadingLabel]);
 
     const deleteImageData: IImage = useMemo(() => ({
         uniqueName: `${uniqueName}-header-delete-image`,
@@ -323,38 +425,31 @@ const RequestSupportForm = ({
         );
     }, [uniqueName, deleteImageData, handleDeleteIconClick]);
 
-    if (!activeItem) {
+    if (!selectedTicket) {
         return (
             <div className="nz-request-support-empty-pane nz-wh-100 nz-d-flex-hv-left" style={{ padding: 'var(--spacing-2)' }}>
                 <Label
                     uniqueName={`${uniqueName}-empty-label`}
-                    label="Select a card from the list to view and edit details."
+                    label="Select a ticket to view details."
                 />
             </div>
         );
     }
 
-    const noteId = activeItem.id || `${activeItem.LastUpdated}-${activeItem.UserName}`;
-    const statusSuffix = activeItem.Status ? ` [${activeItem.Status}]` : '';
+    const formId = selectedTicket.ticketid || selectedTicket.prodno || 'ticket';
+    const ticketId = selectedTicket.ticketid || 'Ticket';
+    const prodNo = selectedTicket.prodno && selectedTicket.prodno.trim() ? selectedTicket.prodno.trim() : '';
+    const headerTitle = prodNo ? `${ticketId} — ${prodNo}` : ticketId;
 
-    const ticketId = activeItem.UserName || 'Support Request';
-    const prodNo = (selectedTicket?.prodno || activeItem.FileUID || '').trim();
-    const mfg = (selectedTicket?.mfg || (activeItem.EntityName !== 'Ticket' && activeItem.EntityName !== 'ContactUs' ? activeItem.EntityName : '') || '').trim();
-
-    const titleWithProd = prodNo
-        ? `${ticketId} -> ${prodNo}${mfg ? ` of ${mfg}` : ''}`
-        : ticketId;
-
-    const headerTitle = `Details (${titleWithProd})${statusSuffix}`;
-    const deleteConfirmMessage = activeItem.id
-        ? `Are you sure you want to delete ticket ${activeItem.id}?`
+    const deleteConfirmMessage = selectedTicket.ticketid
+        ? `Are you sure you want to delete ticket ${selectedTicket.ticketid}?`
         : 'Are you sure you want to delete this ticket?';
 
     return (
         <div className="nz-request-support-form-container nz-wh-100" key={uniqueName}>
             <SettingsLibForm
-                key={`${uniqueName}-${noteId}-${activeItem.LastUpdated}-${isClosed ? 'closed' : 'open'}`}
-                id={noteId}
+                key={`${uniqueName}-${selectedTicket.ticketid || 'ticket'}-${selectedTicket.lastupdated || selectedTicket.prodno || 'initial'}-${isReadOnly ? 'ro' : 'rw'}`}
+                id={formId}
                 uniqueName={`${uniqueName}-fc`}
                 controls={controls}
                 profileString={profileString}
@@ -362,7 +457,7 @@ const RequestSupportForm = ({
                 allowShowSectionHeader={true}
                 headerText={headerTitle}
                 headerActions={headerDeleteAction}
-                isDisableForm={isClosed}
+                isDisableForm={isReadOnly}
                 isAutoSave={false}
                 handleSaveForm={handleSaveForm}
             />

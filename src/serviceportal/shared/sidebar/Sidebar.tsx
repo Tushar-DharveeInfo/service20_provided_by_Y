@@ -73,7 +73,6 @@ interface IKebabMenuResponse {
 const SUB_MENU_OPEN_DELAY_MS = 200;
 
 const Sidebar = (sidebarProps: ISidebar) => {
-    console.log('sidebarProps', sidebarProps)
     const [actionList, setActionList] = useState<IMainMenu | null>(null);
     const [activeTab, setActiveTab] = useState<string>("");
     const [menuData, setMenuData] = useState<IMenuItem[]>([]);
@@ -92,7 +91,6 @@ const Sidebar = (sidebarProps: ISidebar) => {
 
     const commonVariableContext = useCommonVariableContext();
     const sessionContext = useSessionContext();
-    const mainAppContext = useMainAppContext();
 
     const maxResizeWidthRef = useRef<number>(0);
     const subMenumenuRef = useRef<HTMLDivElement | null>(null);
@@ -542,16 +540,7 @@ const Sidebar = (sidebarProps: ISidebar) => {
                 }
                 sidebarProps.handleCloseSidebar?.();
                 if (!sidebarProps.showPopupSidebar) {
-                    // SAMPLE DATA: SESSION.UpdateSession API commented out.
-                    // axiosInterceptor({
-                    //     url: SESSION.UpdateSession,
-                    //     data: {
-                    //         jsonSession: JSON.stringify([
-                    //             { VariableContext: "Optional", VariableName: "Sidebar", SessionValue: 0 }
-                    //         ])
-                    //     },
-                    //     setFetchData: handleUpdateSessionApiResponse
-                    // }, statusBarContext);
+
                     const updatedSession = sessionContext.SessionList.map((item) =>
                         item.VariableContext === "Optional" && item.VariableName === "Sidebar"
                             ? { ...item, SessionValue: "0" }
@@ -825,25 +814,7 @@ const Sidebar = (sidebarProps: ISidebar) => {
                         )
                     };
 
-                    const emPgTableRecord =
-                        Array.isArray(mainAppContext?.emRecords)
-                            ? mainAppContext.emRecords.find(
-                                (item) =>
-                                    (item?.TableName ?? "").toLowerCase() ===
-                                    ((element as Record<string, unknown>)["Name"] as string ?? "")
-                                        .toLowerCase() &&
-                                    (item?.DefaultValue ?? "")
-                                        .toLowerCase()
-                                        .includes("nzf_") &&
-                                    !item?.RequiredToAddRecord &&
-                                    !item?.RequiredToUpdateRecord &&
-                                    item?.DisplayControl !== "TextControl"
-                            )
-                            : undefined;
 
-                    if (!emPgTableRecord) {
-                        menu.push(updatedElement);
-                    }
                 }
 
                 setMenuData(menu);
@@ -861,21 +832,7 @@ const Sidebar = (sidebarProps: ISidebar) => {
             return;
         }
 
-        // SAMPLE DATA: PROPERTY.GetKebabMenu API commented out.
-        // axiosInterceptor(
-        //     {
-        //         url: PROPERTY.GetKebabMenu,
-        //         data: {
-        //             selectedNodeEntity: sidebarProps.selectedNode.NodeEntityname,
-        //             selectedNodeType: sidebarProps.selectedNode.MountedDeviceID
-        //                 ? "Device"
-        //                 : sidebarProps.selectedNode.NodeType
-        //         },
-        //         allowShowLoader: true,
-        //         setFetchData: handleApiGetKebabMenu
-        //     },
-        //     statusBarContext
-        // );
+
         const entityName =
             sidebarProps.selectedNode.NodeEntityname?.toLowerCase() ?? "";
         const kebabMenuResponse =

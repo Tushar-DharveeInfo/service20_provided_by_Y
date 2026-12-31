@@ -21,8 +21,6 @@ const AlertLog = (alertLogProps: IAlertLog) => {
     const sessionContext = useSessionContext();
 
     useEffect(() => {
-        // SAMPLE DATA: ALERT.GetAlertsToProcess API commented out.
-        // axiosInterceptor({ ... }, statusBarContext);
         setOriginalAlertData([]);
         setAlertRecords([]);
         setLoading(false);
@@ -30,8 +28,6 @@ const AlertLog = (alertLogProps: IAlertLog) => {
 
     const handleOnRefreshStatus = async (
     ): Promise<void> => {
-        // SAMPLE DATA: ALERT.GetAlertsToProcess refresh API commented out.
-        // axiosInterceptor({ ... }, statusBarContext);
         setAlertRecords([]);
         setLoading(false);
     };

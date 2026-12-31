@@ -174,7 +174,7 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
                 setTickets([]);
                 setTicketsError("Failed to load tickets");
             } else {
-                setTickets(rows.map((row) => FnNormalizeTicket(row)));
+                setTickets(rows.map((row) => FnNormalizeTicket(row as unknown as Record<string, unknown>)));
                 setTicketsError(null);
             }
             setIsTicketsLoaded(true);
@@ -265,7 +265,7 @@ function ServiceDataProvider({ children }: IAppContextWrapper) {
                 setTicketsError("Failed to load tickets");
                 return [];
             } else {
-                const normalized = rows.map((row) => FnNormalizeTicket(row));
+                const normalized = rows.map((row) => FnNormalizeTicket(row as unknown as Record<string, unknown>));
                 setTickets(normalized);
                 setTicketsError(null);
                 return normalized;

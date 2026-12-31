@@ -5,7 +5,6 @@ import './MyRequests.css';
 import { FnBuildTicketTree, findFirstTicketLeaf, getAncestorKeys } from './tickets/FnBuildTicketTree'
 import { useServiceDataContext } from '../../../shared/context/hooks/ServiceDataHooks'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
-
 import { FnSearchKeywordInLocalTree } from '../../../shared/allcommon/tree/FnSearchKeywordInLocalTree'
 import { ISelectedNodeInfo, ITreeNode } from '../../../shared/allinterface/tree/ITreeControl'
 import { SearchControl } from '../../../shared/searchfilter/searchcontrol/SearchControl'
@@ -15,7 +14,6 @@ import { TicketFilterForm, type ITicketFilterValues } from './tickets/TicketFilt
 import { Label } from '../../../shared/basic/label/Label';
 import { useBusinessTickets, type ITicketDoc } from '@n20a/libfsdb';
 import { FnNormalizeTicket } from './tickets/FnNormalizeTicket';
-
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
 import { FnHideShowSaveIconForForm } from '../../../shared/allcommon/basic/FnHideShowSaveIconForForm';
 
@@ -86,7 +84,6 @@ function buildFeatureTreeProps(): IFeatureTree {
 }
 
 const MyRequests = (myRequestsProps: IMyRequestsContainer) => {
-    // console.log('myRequestsProps', myRequestsProps)
     const featureTreeProps = useMemo(() => buildFeatureTreeProps(), [])
     const [treeData, setTreeData] = useState<ITreeNode[]>([])
     const [defaultExpandedKeys, setDefaultExpandedKeys] = useState<Key[]>([])
@@ -219,7 +216,7 @@ const MyRequests = (myRequestsProps: IMyRequestsContainer) => {
                 } else {
                     const filters = cid ? [{ field: 'cid', op: '==' as const, value: cid }] : undefined
                     const rows = await getTickets(filters)
-                    freshTickets = Array.isArray(rows) ? rows.map((r) => FnNormalizeTicket(r)) : []
+                    freshTickets = Array.isArray(rows) ? rows.map((r) => FnNormalizeTicket(r as unknown as Record<string, unknown>)) : []
                     updateTickets(freshTickets)
                 }
 

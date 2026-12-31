@@ -5,7 +5,7 @@ import { CardLayout, ICardLayoutField } from './cardlayout/CardLayout.tsx'
 import { FnFormatTicketDateOnly } from '../../../shared/allcommon/tree/FnFormatTicketDate.ts'
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks.ts'
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks.ts'
-import { ISubDoc, IVssDownloadDoc, useSubs, useSubDownloads, useActivities } from '@n20a/libfsdb'
+import { ISubsDoc, IVssDownloadDoc, useSubs, useSubDownloads, useActivities } from '@n20a/libfsdb'
 import { Dialog, DialogContent } from '@mui/material'
 import { Close24x24, Plus } from '@n20a/libicon'
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer.tsx'
@@ -18,6 +18,10 @@ import type { ICellRendererParams } from 'ag-grid-community'
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 
+type ISubDoc = ISubsDoc & {
+    buyer?: string;
+    ProductName?: string;
+};
 interface IMySubscriptions {
     uniqueName: string; // uniqueName for the control and required
     featureId: string; // feature id
@@ -105,6 +109,7 @@ const normalizeSub = (sub: Record<string, any>): ISubDoc => {
         monitor,
         buyer,
         subsid,
+        subscription: String(sub.subscription ?? subsid),
         product,
         productkey,
         status,
@@ -337,10 +342,11 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
             ['EQID', 'File Name', 'Date Used']
         ];
         effectiveDownloads.forEach((row) => {
+            const legacyDateUsed = (row as IVssDownloadDoc & { dateused?: unknown }).dateused;
             rows.push([
                 String(row.eqid || ''),
                 String(row.filename || ''),
-                formatSubDate(row.dateused, mainAppContext.appDateFormat) || String(row.dateused || ''),
+                formatSubDate(legacyDateUsed, mainAppContext.appDateFormat) || String(legacyDateUsed || ''),
             ]);
         });
 
@@ -446,21 +452,23 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                 return null;
             }
 
+            const matchingRecord = matching as ISubDoc;
             const matchedSubDoc: ISubDoc = {
-                bid: String(matching.bid || bid || ''),
-                cid: String(matching.cid || cid || ''),
-                orderid: String(matching.orderid || ''),
-                monitorupdated: String(matching.monitorupdated || ''),
-                monitor: Boolean(matching.monitor),
-                buyer: String(matching.buyer || ''),
-                subsid: String(matching.subsid || query),
-                product: String(matching.product || matching.ProductName || ''),
-                status: String(matching.status || 'active'),
-                statusupdatedby: String(matching.statusupdatedby || cid || 'User'),
-                statusreason: String(matching.statusreason || ''),
-                startdate: String(matching.startdate || matching.datecreated || ''),
-                enddate: String(matching.enddate || ''),
-                datecreated: String(matching.datecreated || ''),
+                bid: String(matchingRecord.bid || bid || ''),
+                cid: String(matchingRecord.cid || cid || ''),
+                orderid: String(matchingRecord.orderid || ''),
+                monitorupdated: String(matchingRecord.monitorupdated || ''),
+                monitor: Boolean(matchingRecord.monitor),
+                buyer: String(matchingRecord.buyer || ''),
+                subsid: String(matchingRecord.subsid || query),
+                subscription: String(matchingRecord.subscription || matchingRecord.subsid || query),
+                product: String(matchingRecord.product || matchingRecord.ProductName || ''),
+                status: String(matchingRecord.status || 'active'),
+                statusupdatedby: String(matchingRecord.statusupdatedby || cid || 'User'),
+                statusreason: String(matchingRecord.statusreason || ''),
+                startdate: String(matchingRecord.startdate || matchingRecord.datecreated || ''),
+                enddate: String(matchingRecord.enddate || ''),
+                datecreated: String(matchingRecord.datecreated || ''),
                 productkey: ''
             };
 
@@ -641,7 +649,10 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
     const subscriptionsListContent = (
         <div className='nz-my-subscriptions-list'>
             {loading && (!subs || subs.length === 0) ? (
-                <div style={{ padding: '1rem', color: 'var(--textsecondary, #6b7280)' }}>
+                <div style={{
+                    padding: '1rem', color: 'var(--textsecondary, #6b7280)',
+                    height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-start'
+                }}>
                     Loading subscriptions...
                 </div>
             ) : null}

@@ -26,9 +26,7 @@ function AppQaContainer(appQaContainerProps: IAppqaContainer) {
     const {
         allowAppQaToRender,
         featureContainerProps,
-        featureRecords,
         selectedFeatureNameForHelp,
-        handleSelectedMenuItem,
         handleShowUserMessage
     } = appQaContainerProps;
 

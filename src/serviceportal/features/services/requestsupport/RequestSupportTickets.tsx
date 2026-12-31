@@ -1,22 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Attach24x24, Delete24x24, Info24x24 } from '@n20a/libicon';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useContactTickets, useFileDownload, useFileDelete } from '@n20a/libfsdb';
-import type { ITicketDoc } from '@n20a/libfsdb';
+import type { IContactDoc, ITicketDoc } from '@n20a/libfsdb';
 import { Notes, type INote } from '@n20a/libavnotes';
 import '@n20a/libavnotes/style.css';
 import { Label } from '../../../shared/basic/label/Label';
-import { ActionImage } from '../../../shared/basic/actionimage/ActionImage';
-import { Image } from '../../../shared/basic/image/Image';
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer';
-import { FilterKeywordControl } from '../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl';
-import { FnFormatTicketDate } from '../../../shared/allcommon/tree/FnFormatTicketDate';
-import { FnGetCssVariable } from '../../../shared/allcommon/FnGetCssVariable';
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks';
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks';
 import { useServiceDataContext } from '../../../shared/context/hooks/ServiceDataHooks';
-import type { IImage } from '../../../shared/allinterface/basic/IImage';
-import { useUploadRemoteFile } from '../../../shared/allcommon/UploadRemoteFileHooks';
+import {
+    useUploadRemoteFile,
+    generateUniqueAttachmentFileName,
+    getCleanAttachmentFileName,
+} from '../../../shared/allcommon/UploadRemoteFileHooks';
 import { FnGetCloudFilePublicUrl } from '../../allcommon/FnGetCloudFilePublicUrl';
+import { TicketCard } from './TicketCard';
 import './RequestSupport.css';
 
 export interface IRequestSupportTicketsProps {
@@ -25,6 +23,8 @@ export interface IRequestSupportTicketsProps {
     selectedTicket?: ITicketDoc | null;
     deletedTicketId?: string | null;
 }
+
+const DEFAULT_PURCHASED_SKUS = ['netzoom', 'visiostencils', 'ssi', 'amc'];
 
 /**
  * Resolves Firestore date values (timestamp object { seconds, nanoseconds }, Date, or string)
@@ -82,37 +82,16 @@ function parseTicketDate(item: ITicketDoc): number {
     return 0;
 }
 
-/**
- * Prepares a unique file name prefixed with "{bid}-{cid}-{yymmddhhmmss}".
- */
-function generateUniqueFileName(bid: string, cid: string, originalName: string, defaultExt = "png"): string {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const yymmddhhmmss = `${String(now.getFullYear()).slice(-2)}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-    let cleanName = getCleanFileName(originalName.trim());
-    if (!cleanName) {
-        cleanName = `attachment.${defaultExt}`;
-    } else if (!cleanName.includes(".")) {
-        cleanName = `${cleanName}.${defaultExt}`;
-    }
-    return `${bid}-${cid}-${yymmddhhmmss}-${cleanName}`;
-}
-
-/**
- * Strips the "{bid}-{cid}-{yymmddhhmmss}-" prefix to return the original clean file name.
- */
 function getCleanFileName(rawName: string): string {
-    if (!rawName) return "";
-    const base = rawName.split("/").pop() || rawName;
-    const match = base.match(/^[^-]+-[^-]+-\d{12}[-_]?(.*)$/);
-    return match && match[1] ? match[1] : base;
+    return getCleanAttachmentFileName(rawName);
 }
 
 
 /**
  * Normalizes raw Firestore ticket document record into ITicketDoc format.
  */
-function normalizeTicketDoc(raw: Record<string, unknown>): ITicketDoc {
+function normalizeTicketDoc(rawInput: ITicketDoc | Record<string, unknown>): ITicketDoc {
+    const raw = rawInput as Record<string, unknown>;
     return {
         bid: String(raw.bid ?? ''),
         cid: String(raw.cid ?? ''),
@@ -207,10 +186,9 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
     // Local state
     const [ticketList, setTicketList] = useState<ITicketDoc[]>([]);
     const [originalTicketList, setOriginalTicketList] = useState<ITicketDoc[]>([]);
+    const [hasLoadedTickets, setHasLoadedTickets] = useState<boolean>(false);
     const [editingTicket, setEditingTicket] = useState<ITicketDoc | null>(null);
     const [noteDetails, setNoteDetails] = useState<INote>();
-    const [searchText, setSearchText] = useState('');
-    const [lensDirty, setLensDirty] = useState(false);
     const [deleteItem, setDeleteItem] = useState<ITicketDoc | null>(null);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [confirmMessage, setConfirmMessage] = useState('');
@@ -382,106 +360,12 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         }
     }, [downloadSingleFile, getDownloadUrl, getStoragePath, statusBarContext, bucketName, baseFolder, showFileNotFoundAlert]);
 
-    // Select a ticket card to view & edit
-    const handleSelectTicketToEdit = useCallback(async (ticket: ITicketDoc) => {
-        setEditingTicket(ticket);
-        const rawFileName = String(ticket.prodno || (ticket as Record<string, any>).filename || '').trim();
-        const cleanName = getCleanFileName(rawFileName);
-
-        setNoteDetails({
-            maxAudioRecordingTime: 60000,
-            maxVideoRecordingTime: 60000,
-            noteId: ticket.ticketid || `${Date.now()}`,
-            noteTitle: ticket.tickettype || 'Support',
-            notecontent: ticket.moreinfo || '',
-            notefile: undefined,
-            notefileName: cleanName || undefined,
-            noteaudio: undefined,
-            notevideo: undefined,
-            noteCreatedAt: new Date(),
-        });
-        setRefreshToken((v) => v + 1);
+    // Select a ticket card to view & edit in the right-side pane
+    const handleSelectTicketToEdit = useCallback((ticket: ITicketDoc) => {
         if (onSelectTicketRef.current) {
             onSelectTicketRef.current(ticket);
         }
-
-        if (rawFileName) {
-            const storagePath = getStoragePath(rawFileName);
-            statusBarContext?.setIsLoading?.(true);
-            statusBarContext?.setLoadingLabel?.('Loading attachment...');
-            let downloadUrl: string | undefined;
-            try {
-                // Strategy 1: getDownloadUrl
-                try {
-                    const urlRes = await getDownloadUrl(storagePath);
-                    if (urlRes?.success && urlRes.downloadUrl) {
-                        downloadUrl = urlRes.downloadUrl;
-                    }
-                } catch (e) {
-                    console.warn('RequestSupportTickets: getDownloadUrl failed for editor', e);
-                }
-
-                // Strategy 2: FnGetCloudFilePublicUrl
-                if (!downloadUrl) {
-                    try {
-                        downloadUrl = await FnGetCloudFilePublicUrl(rawFileName, {
-                            bucketName,
-                            baseFolder,
-                            folder: 'smfiles/tickets',
-                        });
-                    } catch (e) {
-                        console.warn('RequestSupportTickets: FnGetCloudFilePublicUrl failed for editor', e);
-                    }
-                }
-
-                // Strategy 3: downloadSingleFile
-                if (!downloadUrl) {
-                    try {
-                        const res = await downloadSingleFile(storagePath);
-                        if (res?.success && res.blobUrl) {
-                            downloadUrl = res.blobUrl;
-                        }
-                    } catch (e) {
-                        console.warn('RequestSupportTickets: downloadSingleFile failed for editor', e);
-                    }
-                }
-
-                let fileBlob: Blob | undefined;
-                if (downloadUrl) {
-                    try {
-                        const response = await fetch(downloadUrl);
-                        if (response.ok) {
-                            fileBlob = await response.blob();
-                        }
-                    } catch (fetchErr) {
-                        console.warn('RequestSupportTickets: failed to fetch blob from downloadUrl', fetchErr);
-                    }
-                }
-
-                if (!fileBlob) {
-                    fileBlob = new File([''], cleanName, { type: 'application/octet-stream' });
-                }
-
-                setNoteDetails({
-                    maxAudioRecordingTime: 60000,
-                    maxVideoRecordingTime: 60000,
-                    noteId: ticket.ticketid || `${Date.now()}`,
-                    noteTitle: ticket.tickettype || 'Support',
-                    notecontent: ticket.moreinfo || '',
-                    notefile: fileBlob,
-                    notefileName: cleanName,
-                    noteaudio: undefined,
-                    notevideo: undefined,
-                    noteCreatedAt: new Date(),
-                });
-                setRefreshToken((v) => v + 1);
-            } catch (err) {
-                console.error("RequestSupportTickets: failed to fetch attached file for note editor", err);
-            } finally {
-                statusBarContext?.setIsLoading?.(false);
-            }
-        }
-    }, [downloadSingleFile, getDownloadUrl, getStoragePath, statusBarContext, bucketName, baseFolder]);
+    }, []);
 
     // Initial fetch on mount or bid/cid change
     useEffect(() => {
@@ -492,6 +376,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 
         const normalizedCid = cid.toLowerCase();
         let isCancelled = false;
+        setHasLoadedTickets(false);
         getTickets()
             .then((fetched) => {
                 if (isCancelled) return;
@@ -504,8 +389,12 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                 const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
                 setTicketList(sortedRows);
                 setOriginalTicketList(sortedRows);
+                setHasLoadedTickets(true);
             })
-            .catch((err) => console.error('RequestSupportTickets: getTickets failed', err));
+            .catch((err) => {
+                console.error('RequestSupportTickets: getTickets failed', err);
+                if (!isCancelled) setHasLoadedTickets(true);
+            });
         resetEditor();
 
         return () => {
@@ -518,7 +407,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         if (!Array.isArray(tickets) || !cid) return;
         const normalizedCid = cid.toLowerCase();
         const rows = tickets
-            .map((item) => normalizeTicketDoc(item as Record<string, unknown>))
+            .map((item) => normalizeTicketDoc(item))
             .filter((item) => String(item.cid ?? '').trim().toLowerCase() === normalizedCid);
         // Sort ascending by date so new cards appear at the end of the list
         const sortedRows = [...rows].sort((a, b) => parseTicketDate(a) - parseTicketDate(b));
@@ -616,7 +505,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                 uploadedFileName = existingFileName;
             } else {
                 const defaultExt = note.notevideo ? 'mp4' : note.noteaudio ? 'webm' : 'png';
-                uploadedFileName = generateUniqueFileName(bid, cid, rawFileName, defaultExt);
+                uploadedFileName = generateUniqueAttachmentFileName(rawFileName, defaultExt);
 
                 setFileUploading(true);
                 statusBarContext?.setIsLoading?.(true);
@@ -734,7 +623,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         }
         resetEditor();
 
-        const result = await createTicket(newTicket as unknown as Record<string, unknown>);
+        const result = await createTicket(newTicket);
         if (result && result.success !== false) {
             try {
                 await createActivityLogRef.current?.(`${cid} of ${bid} created ticket ${ticketid} successfully.`);
@@ -751,24 +640,37 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         }
     }, [editingTicket, resetEditor, updateTicket, bid, cid, createTicket, uploadRemoteFile, bucketName, baseFolder, getStoragePath, deleteFiles, statusBarContext, serviceDataContext]);
 
-    // Search filter
-    const searchValueChange = (value: string) => {
-        setSearchText(value);
-        setLensDirty(Boolean(value.length));
-        if (!value.length) setTicketList(originalTicketList);
-    };
+    const contactMap = useMemo(() => {
+        const map = new Map<string, IContactDoc>();
+        (serviceDataContext?.contacts ?? []).forEach((contact) => {
+            const cBid = String(contact.bid ?? '').trim().toLowerCase();
+            const cCid = String(contact.cid ?? '').trim().toLowerCase();
+            if (cCid) {
+                if (cBid) {
+                    map.set(`${cBid}__${cCid}`, contact);
+                }
+                if (!map.has(cCid)) {
+                    map.set(cCid, contact);
+                }
+            }
+        });
+        return map;
+    }, [serviceDataContext?.contacts]);
 
-    const handleKeywordSearchResult = () => {
-        const q = searchText.toLowerCase();
-        setTicketList(
-            originalTicketList.filter((ticket) =>
-                (ticket.moreinfo ?? '').toLowerCase().includes(q) ||
-                (ticket.ticketid ?? '').toLowerCase().includes(q) ||
-                (ticket.tickettype ?? '').toLowerCase().includes(q) ||
-                (ticket.status ?? '').toLowerCase().includes(q)
-            )
-        );
-    };
+    const businessName = String(
+        (authSession as Record<string, unknown> | undefined)?.bname ?? bid
+    ).trim() || bid;
+
+    // Sync updates from right-pane form back into left-pane ticket list
+    useEffect(() => {
+        if (!selectedTicket?.ticketid) return;
+        const syncTicket = (prev: ITicketDoc[]) =>
+            prev.map((item) =>
+                item.ticketid === selectedTicket.ticketid ? { ...item, ...selectedTicket } : item
+            );
+        setTicketList(syncTicket);
+        setOriginalTicketList(syncTicket);
+    }, [selectedTicket]);
 
     // Delete ticket
     const handleDeleteClick = (ticket: ITicketDoc) => {
@@ -844,20 +746,6 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
         }
     };
 
-    const deleteIcon: IImage = {
-        uniqueName: `${uniqueName}-delete-icon`,
-        source: (
-            <Delete24x24
-                size={FnGetCssVariable('--image-size-2')}
-                fill="none"
-                strokeWidth={1}
-            />
-        ),
-        w: 'var(--image-size-2)',
-        type: 'svg',
-        tooltip: 'Delete Ticket',
-    };
-
     if (!bid || !cid) {
         return (
             <div className="nz-node-list-Container" key={uniqueName}>
@@ -871,146 +759,62 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
             <div className="nz-notes-list-main-div">
                 <div className="nz-notes-list-with-msg-box">
 
-                    {/* Search Bar */}
-                    <div className="nz-notes-search">
-                        <FilterKeywordControl
-                            uniqueName={`${uniqueName}-filter`}
-                            filterDirty={lensDirty}
-                            searchInputValue={searchText}
-                            handleFilterMouse={handleKeywordSearchResult}
-                            searchValueChange={searchValueChange}
-                            filterIconTooltip="Filter Tickets"
-                        />
-                    </div>
-
                     {/* Ticket Cards List */}
                     <div className="nz-notes-list-scroll" ref={scrollRef}>
-                        {ticketList.map((item, index) => {
-                            const isSelected = editingTicket
-                                ? editingTicket.ticketid === item.ticketid
-                                : selectedTicket
-                                    ? selectedTicket.ticketid === item.ticketid
-                                    : false;
+                        {(loading || !hasLoadedTickets) && ticketList.length === 0 ? (
+                            <div className="nz-wh-100 nz-d-flex-hv-left" style={{ padding: 'var(--spacing-2)' }}>
+                                <Label uniqueName={`${uniqueName}-loading`} label="Loading tickets..." />
+                            </div>
+                        ) : ticketList.length === 0 ? (
+                            <div className="nz-wh-100 nz-d-flex-hv-left" style={{ padding: 'var(--spacing-2)' }}>
+                                <Label uniqueName={`${uniqueName}-empty`} label="No tickets to display." />
+                            </div>
+                        ) : (
+                            ticketList.map((item, index) => {
+                                const isSelected = editingTicket
+                                    ? editingTicket.ticketid === item.ticketid
+                                    : selectedTicket
+                                        ? selectedTicket.ticketid === item.ticketid
+                                        : false;
 
-                            const displayDate = item.lastupdated || item.daterequested;
-                            const formattedDate = displayDate
-                                ? FnFormatTicketDate(displayDate)
-                                : '';
+                                const bidLower = String(item.bid ?? '').trim().toLowerCase();
+                                const cidLower = String(item.cid ?? '').trim().toLowerCase();
+                                const contact =
+                                    contactMap.get(`${bidLower}__${cidLower}`) ??
+                                    contactMap.get(cidLower);
 
-                            const hasAttachment = Boolean(
-                                (item.prodno && String(item.prodno).trim() !== '') ||
-                                ((item as Record<string, any>).filename && String((item as Record<string, any>).filename).trim() !== '')
-                            );
+                                const rawAttachment = String(
+                                    item.prodno || (item as Record<string, any>).filename || ''
+                                ).trim();
+                                const attachmentName = rawAttachment ? getCleanFileName(rawAttachment) : '';
 
-                            return (
-                                <div
-                                    className={`nz-node-list-box ${isSelected ? 'nz-node-list-box-selected' : ''}`}
-                                    key={item.ticketid || index}
-                                    onClick={() => handleSelectTicketToEdit(item)}
-                                    style={{ cursor: 'pointer' }}
-                                >
-                                    <div className="nz-node-list-delete">
-                                        {/* <ActionImage
-                                            image={deleteIcon}
-                                            w="var(--node_height)"
-                                            h="var(--node_height)"
-                                            uniqueName={`${uniqueName}-delete-${index}`}
-                                            actionCode="delete"
-                                            disabled={false}
-                                            handleMouse={(e) => {
-                                                e?.stopPropagation?.();
-                                                handleDeleteClick(item);
+                                return (
+                                    <div
+                                        className="nz-ticket-card-wrapper"
+                                        key={item.ticketid || `${uniqueName}-card-${index}`}
+                                    >
+                                        <TicketCard
+                                            uniqueName={`${uniqueName}-card-${item.ticketid || index}`}
+                                            ticket={item}
+                                            contact={contact}
+                                            businessName={businessName}
+                                            purchasedSkus={DEFAULT_PURCHASED_SKUS}
+                                            attachmentName={attachmentName}
+                                            isSelected={isSelected}
+                                            onSelect={handleSelectTicketToEdit}
+                                            onDelete={handleDeleteClick}
+                                            onDownloadAttachment={(ticket, e) => {
+                                                void handleDownloadFile(ticket, e);
                                             }}
-                                        /> */}
-                                        <div className="nz-note-date">
-                                            <Label
-                                                uniqueName={`${uniqueName}-date-${index}`}
-                                                label={formattedDate}
-                                            />
-                                        </div>
-                                        <div className="nz-note-user">
-                                            <Label
-                                                uniqueName={`${uniqueName}-status-${index}`}
-                                                label={`[${item.status || 'Pending'}]`}
-                                            />
-                                        </div>
+                                        />
                                     </div>
-                                    <div className="nz-info-div">
-                                        {hasAttachment ? (
-                                            <div
-                                                className="nz-info-image"
-                                                style={{ cursor: 'pointer' }}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    void handleDownloadFile(item, e);
-                                                }}
-                                                onMouseDown={(e) => {
-                                                    e.stopPropagation();
-                                                }}
-                                            >
-                                                <Image
-                                                    uniqueName={`${uniqueName}-attach-${index}`}
-                                                    source={
-                                                        <Attach24x24
-                                                            size={FnGetCssVariable('--image-size-1')}
-                                                            fill="none"
-                                                            strokeWidth={1}
-                                                        />
-                                                    }
-                                                    w="var(--image-size-2)"
-                                                    tooltip={`Click to download ${getCleanFileName(String(item.prodno || (item as Record<string, any>).filename || '')) || 'file'}`}
-                                                />
-                                            </div>
-                                        ) : (
-                                            <div className="nz-info-image">
-                                                <Image
-                                                    uniqueName={`${uniqueName}-info-${index}`}
-                                                    source={
-                                                        <Info24x24
-                                                            size={FnGetCssVariable('--image-size-1')}
-                                                            fill="none"
-                                                            strokeWidth={1}
-                                                        />
-                                                    }
-                                                    w="var(--image-size-2)"
-                                                    tooltip={item.tickettype || 'Support'}
-                                                />
-                                            </div>
-                                        )}
-                                        <div className="nz-nodes-text">
-                                            <Label
-                                                uniqueName={`${uniqueName}-note-${index}`}
-                                                label={item.moreinfo || item.ticketid || 'No details'}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })
+                        )}
                     </div>
 
                     {/* Ticket Note / Message Editor */}
                     <div className="nz-notes-container" style={{ position: 'relative' }}>
-                        {editingTicket && (
-                            <button
-                                type="button"
-                                onClick={resetEditor}
-                                style={{
-                                    background: 'none',
-                                    border: 'none',
-                                    color: 'var(--theme-text-color, #666)',
-                                    cursor: 'pointer',
-                                    fontSize: '12px',
-                                    textDecoration: 'underline',
-                                    padding: 0,
-                                    position: 'absolute',
-                                    marginRight: 12,
-                                    right: 0,
-                                }}
-                            >
-                                Clear
-                            </button>
-                        )}
                         {noteDetails && (
                             <Notes
                                 {...noteDetails}

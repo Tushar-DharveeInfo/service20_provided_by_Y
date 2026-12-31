@@ -2,13 +2,23 @@ import { axiosInterceptorForThirdPartyApis } from "../../shared/interceptors/Int
 import { FnGetEnvVariableByKey } from "../../appcontainer/allcommon/FnGetEnvVariableByKey";
 import { envVarEnums } from "../../appcontainer/alldefaultprops/DefaultPropsAppContainer";
 
-const CLOUD_BUCKET = "n20-bucket-01";
+const getCloudBucket = (): string =>
+    FnGetEnvVariableByKey("FIREBASE_BUCKET") ?? "n20-bucket-01";
 /** Unsigned public-url requests use this validation code (see storage API). */
-const CLOUD_VALIDATION_CODE = "validation-code";
-const PUBLIC_URL_PATH = "/api/files/download/public-url";
-const DEFAULT_BASE_FOLDER = "sm";
-const DEFAULT_FOLDER = "brochures";
+const getCloudValidationCode = (): string =>
+    FnGetEnvVariableByKey("VALIDATION_CODE") ?? "validation-code";
+const getPublicUrlPath = (): string =>
+    FnGetEnvVariableByKey("PUBLIC_URL_PATH") ?? "/api/files/download/public-url";
+const getDefaultBaseFolder = (): string =>
+    FnGetEnvVariableByKey("FIREBASE_SMBASEFOLDER") ?? "sm";
+const getDefaultFolder = (): string =>
+    FnGetEnvVariableByKey("DEFAULT_FOLDER") ?? "brochures";
 const FALLBACK_CLOUDRUN_URL = "https://n20-storage-cloudrun-mkvwooi2sa-uc.a.run.app";
+
+const CLOUD_BUCKET = getCloudBucket();
+const CLOUD_VALIDATION_CODE = getCloudValidationCode();
+const DEFAULT_BASE_FOLDER = getDefaultBaseFolder();
+const DEFAULT_FOLDER = getDefaultFolder();
 
 interface ICloudPublicUrlResponse {
     success?: boolean;
@@ -39,15 +49,15 @@ const FnGetCloudFilePublicUrl = async (
     ).replace(/\/+$/, "");
 
     const body = {
-        validationCode: CLOUD_VALIDATION_CODE,
-        baseFolder: options?.baseFolder ?? DEFAULT_BASE_FOLDER,
-        bucketName: options?.bucketName ?? CLOUD_BUCKET,
-        folder: options?.folder ?? DEFAULT_FOLDER,
+        validationCode: getCloudValidationCode(),
+        baseFolder: options?.baseFolder ?? getDefaultBaseFolder(),
+        bucketName: options?.bucketName ?? getCloudBucket(),
+        folder: options?.folder ?? getDefaultFolder(),
         filename: trimmedName,
     };
 
     const response = await axiosInterceptorForThirdPartyApis(
-        `${baseUrl}${PUBLIC_URL_PATH}`,
+        `${baseUrl}${getPublicUrlPath()}`,
         body,
         "POST"
     ) as ICloudPublicUrlResponse;

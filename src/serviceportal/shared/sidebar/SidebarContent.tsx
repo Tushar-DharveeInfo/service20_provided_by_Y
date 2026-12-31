@@ -1,6 +1,5 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMainAppContext } from '../context/hooks/MainAppHooks'
 import { useCommonVariableContext } from '../context/hooks/CommonVariableHooks'
 import { useStatusBarContext } from '../context/hooks/StatusBarHooks'
 import './SidebarContent.css'
@@ -8,7 +7,14 @@ import { SidebarEnum } from '../../constants/Feature'
 import { ITreeNode } from '../allinterface/tree/ITreeControl'
 import { IErrorData } from '../allinterface/IApiResponse'
 import { IMenuItem } from '../allinterface/menu/IMainMenu'
-
+import { FqaNotes } from './notes/FqaNotes'
+import { Key } from 'rc-tree/lib/interface'
+import { PropertyFormContainer } from './propertyformcontainer/PropertyFormContainer'
+import { useHelpTipContext } from '../context/hooks/HelptipHooks'
+import { AlertLog } from './alertlog/AlertLog'
+import { buildPropertyFormDataFromSelectedNode } from '../allcommon/sidebar/FnBuildPropertyFormDataFromSelectedNode'
+import { FnIsRootBusinessNode } from '../allcommon/tree/FnIsRootBusinessNode'
+import { Label as LabelComponent } from '../basic/label/Label'
 interface ISidebarContent {
     Label: string;
     uniqueName: string; // A unique identifier for notes
@@ -24,27 +30,12 @@ interface ISidebarContent {
     handleShowErrorDialog?: (message: string, isOpen: boolean) => void;
 }
 
-// import { DeviceModel } from './devicemodel/DeviceModel'
-// import { ForensicLog } from '../../features/profile/myactivities/forensiclog/ForensicLog'
-// import { DiagnosticLogContainer } from './diagnosticlogcontainer/DiagnosticLogContainer'
-import { FqaNotes } from './notes/FqaNotes'
-import { Key } from 'rc-tree/lib/interface'
-import { PropertyFormContainer } from './propertyformcontainer/PropertyFormContainer'
-import { useHelpTipContext } from '../context/hooks/HelptipHooks'
-// import { Assign } from './assign/Assign'
-import { AlertLog } from './alertlog/AlertLog'
-import { buildPropertyFormDataFromSelectedNode } from '../allcommon/sidebar/FnBuildPropertyFormDataFromSelectedNode'
-import { FnIsRootBusinessNode } from '../allcommon/tree/FnIsRootBusinessNode'
-import { Label as LabelComponent } from '../basic/label/Label'
-
-
 const SidebarContent = (sidebarProps: ISidebarContent) => {
     const [Label, setLabel] = useState<string>("");
     const [selectedNode, setSelectedNode] = useState<ITreeNode>();
     const [actionlog, setActionlog] = useState<IErrorData[]>();
     const [isReadOnly, setIsReadOnly] = useState<boolean>(false);
 
-    const mainAppContext = useMainAppContext();
     const commonVariableContext = useCommonVariableContext();
     const statusBarContext = useStatusBarContext();
     const helpTipsContext = useHelpTipContext();
@@ -255,16 +246,6 @@ const SidebarContent = (sidebarProps: ISidebarContent) => {
                     />
                 );
 
-            // case SidebarEnum.Log:
-            //     return (
-            //         <ForensicLog
-            //             featureId={sidebarProps.featureId}
-            //             isSetting={true}
-            //             loginType="node"
-            //             selectedNode={selectedNode}
-            //             uniqueName={`${Label}-forensic-log`}
-            //         />
-            //     );
 
             case SidebarEnum.Notes:
                 return (
