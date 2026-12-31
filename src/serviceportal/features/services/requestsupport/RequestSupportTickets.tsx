@@ -376,9 +376,11 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 
         const normalizedCid = cid.toLowerCase();
         let isCancelled = false;
+        let isSettled = false;
         setHasLoadedTickets(false);
         getTickets()
             .then((fetched) => {
+                isSettled = true;
                 if (isCancelled) return;
                 const rows = Array.isArray(fetched)
                     ? fetched
@@ -392,6 +394,7 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
                 setHasLoadedTickets(true);
             })
             .catch((err) => {
+                isSettled = true;
                 console.error('RequestSupportTickets: getTickets failed', err);
                 if (!isCancelled) setHasLoadedTickets(true);
             });
@@ -399,8 +402,11 @@ const RequestSupportTickets: React.FC<IRequestSupportTicketsProps> = ({
 
         return () => {
             isCancelled = true;
+            if (!isSettled && hasFetchedBidRef.current === fetchKey) {
+                hasFetchedBidRef.current = '';
+            }
         };
-    }, [bid, cid, getTickets, resetEditor, handleSelectTicketToEdit]);
+    }, [bid, cid, getTickets, resetEditor]);
 
     // Keep ticket list in sync with hook re-fetches
     useEffect(() => {
