@@ -3,18 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { handleContainerKeyDown } from '../../../shared/allcommon/basic/FnHandleContainerKeyDown.ts';
 import { Notes } from "@n20a/libavnotes"
 import type { INote } from "@n20a/libavnotes"
-import { Attach24x24, Delete24x24, Info24x24 } from "@n20a/libicon"
+import { Delete24x24 } from "@n20a/libicon"
 import './ContactUs.css'
 import '../../../shared/sidebar/notes/FqaNotes.css'
 import '@n20a/libavnotes/style.css'
 import { Label } from "../../../shared/basic/label/Label.tsx"
 import { FnGetCssVariable } from "../../../shared/allcommon/FnGetCssVariable.ts"
-import { Image } from "../../../shared/basic/image/Image.tsx"
-import { FnFormatTicketDate } from "../../../shared/allcommon/tree/FnFormatTicketDate.ts"
 import { FilterKeywordControl } from "../../../shared/searchfilter/filterkeywordcontrol/FilterKeywordControl.tsx"
 import { YesNoFormContainer } from "../../../shared/basic/yesnoformcontainer/YesNoFormContainer.tsx"
 import { useContactTickets, useFileDownload, useFileDelete } from "@n20a/libfsdb"
-import type { ITicketDoc } from "@n20a/libfsdb"
+import type { IContactDoc, ITicketDoc } from "@n20a/libfsdb"
 import {
     useUploadRemoteFile,
     generateUniqueAttachmentFileName,
@@ -22,6 +20,8 @@ import {
 } from "../../../shared/allcommon/UploadRemoteFileHooks.ts"
 import { useMainAppContext } from "../../../shared/context/hooks/MainAppHooks.ts"
 import { useStatusBarContext } from "../../../shared/context/hooks/StatusBarHooks.ts"
+import { useServiceDataContext } from "../../../shared/context/hooks/ServiceDataHooks.ts"
+import { TicketCard } from "../../services/requestsupport/TicketCard.tsx"
 import { IImage } from "../../../shared/allinterface/basic/IImage.ts";
 import { ITreeNode } from "../../../shared/allinterface/tree/ITreeControl.ts";
 
@@ -152,6 +152,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
     // ── identity from context ────────────────────────────────────────────────
     const mainAppContext = useMainAppContext();
     const statusBarContext = useStatusBarContext();
+    const serviceDataContext = useServiceDataContext();
     const authSession = mainAppContext.authSession;
     const bid = String(authSession?.bid ?? "").trim();
     const cid = String(authSession?.cid ?? "").trim();
@@ -657,6 +658,23 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
         tooltip: "Click to Delete",
     };
 
+    const contactMap = useMemo(() => {
+        const map = new Map<string, IContactDoc>();
+        (serviceDataContext?.contacts ?? []).forEach((contact) => {
+            const cBid = String(contact.bid ?? "").trim().toLowerCase();
+            const cCid = String(contact.cid ?? "").trim().toLowerCase();
+            if (cCid) {
+                if (cBid) map.set(`${cBid}__${cCid}`, contact);
+                if (!map.has(cCid)) map.set(cCid, contact);
+            }
+        });
+        return map;
+    }, [serviceDataContext?.contacts]);
+
+    const businessName = String(
+        (authSession as Record<string, unknown> | undefined)?.bname ?? bid
+    ).trim() || bid;
+
     // ── guard: no session ─────────────────────────────────────────────────────
     if (!bid) {
         return (
@@ -695,76 +713,35 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                                     : selectedNoteItem
                                         ? Boolean(selectedNoteItem.ticketid && selectedNoteItem.ticketid === item.ticketid)
                                         : index === 0;
+                            const bidLower = String(item.bid ?? "").trim().toLowerCase();
+                            const cidLower = String(item.cid ?? "").trim().toLowerCase();
+                            const contact =
+                                contactMap.get(`${bidLower}__${cidLower}`) ??
+                                contactMap.get(cidLower);
+                            const rawAttachment = String(
+                                item.prodno || (item as unknown as Record<string, unknown>).filename || ""
+                            ).trim();
+                            const attachmentName = rawAttachment ? getCleanFileName(rawAttachment) : "";
+
                             return (
                                 <div
-                                    className={`nz-node-list-box ${isSelected ? "nz-node-list-box-selected" : ""}`}
-                                    key={`${resolveFirestoreDate(item.lastupdated || item.daterequested) || index}-${index}`}
-                                    onClick={() => handleSelectCardToEdit(item)}
-                                    style={{ cursor: "pointer" }}
+                                    className="nz-ticket-card-wrapper"
+                                    key={item.ticketid || `${resolveFirestoreDate(item.lastupdated || item.daterequested) || index}-${index}`}
                                 >
-                                    <div className="nz-node-list-delete">
-
-                                        <div className="nz-note-date">
-                                            <Label
-                                                uniqueName={`${uniqueName}-date-${index}`}
-                                                label={FnFormatTicketDate(
-                                                    resolveFirestoreDate(item.lastupdated || item.daterequested)
-                                                )}
-                                            />
-                                        </div>
-                                        <div className="nz-note-user">
-                                            <Label
-                                                uniqueName={`${uniqueName}-user-${index}`}
-                                                label={`${item.cid || "User"}`}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="nz-info-div">
-                                        {Boolean(item.prodno && String(item.prodno).trim() !== "") ? (
-                                            <div
-                                                className="nz-info-image"
-                                                style={{ cursor: "pointer" }}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    void handleDownloadFile(item, e);
-                                                }}
-                                            >
-                                                <Image
-                                                    uniqueName={`${uniqueName}-attach-${index}`}
-                                                    source={
-                                                        <Attach24x24
-                                                            size={FnGetCssVariable("--image-size-1")}
-                                                            fill="none"
-                                                            strokeWidth={1}
-                                                        />
-                                                    }
-                                                    w="var(--image-size-2)"
-                                                    tooltip={`Click to download ${getCleanFileName(String(item.prodno || "")) || "file"}`}
-                                                />
-                                            </div>
-                                        ) : (
-                                            <div className="nz-info-image">
-                                                <Image
-                                                    uniqueName={`${uniqueName}-info-${index}`}
-                                                    source={
-                                                        <Info24x24
-                                                            size={FnGetCssVariable("--image-size-1")}
-                                                            fill="none"
-                                                            strokeWidth={1}
-                                                        />
-                                                    }
-                                                    w="var(--image-size-2)"
-                                                    tooltip={item.tickettype || "Contact Us"}
-                                                />
-                                            </div>
-                                        )}
-                                        <div className="nz-nodes-text">
-                                            <Label
-                                                uniqueName={`${uniqueName}-note-${index}`}
-                                                label={item.moreinfo || ""}
-                                            />
-                                        </div>
-                                    </div>
+                                    <TicketCard
+                                        uniqueName={`${uniqueName}-card-${item.ticketid || index}`}
+                                        ticket={item}
+                                        contact={contact}
+                                        businessName={businessName}
+                                        purchasedSkus={["netzoom", "visiostencils", "ssi", "amc"]}
+                                        attachmentName={attachmentName}
+                                        isSelected={isSelected}
+                                        onSelect={handleSelectCardToEdit}
+                                        onDelete={isAppQa ? undefined : handleDelete}
+                                        onDownloadAttachment={(ticket, e) => {
+                                            void handleDownloadFile(ticket, e);
+                                        }}
+                                    />
                                 </div>
                             );
                         })}
@@ -790,7 +767,7 @@ const ContactUsNotes = ({ uniqueName, selectedNode, onSelectNote, selectedNoteIt
                                     marginTop: '5px',
                                 }}
                             >
-                                Clear
+                                New
                             </button>
                         )}
                         {noteDetails && (

@@ -51,7 +51,6 @@ enum ServicesEnums {
     RequestSupport = "154",
     RequestVisioStencils = "156",
     RequestDeviceModels = "158",
-    MyRequests = "152",
     DownloadNetZoom = "160",
 }
 

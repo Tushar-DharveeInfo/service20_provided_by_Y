@@ -36,7 +36,6 @@ const RequestDeviceModelsContainer = lazy(() => import('../../features/services/
 const RequestSupport = lazy(() => import('../../features/services/requestsupport/RequestSupport.tsx'))
 
 const DownloadNetZoom = lazy(() => import('../../features/services/downloadnetzoom/DownloadNetZoom.tsx'))
-const TicketExplorerContainer = lazy(() => import('../../features/services/myrequests/MyRequests.tsx'))
 const About = lazy(() => import('../../features/about/About.tsx'))
 // const TakeSurvey = lazy(() => import('../../features/feedback/TakeSurvey.tsx'))
 // const SubmitWishlist = lazy(() => import('../../features/feedback/SubmitWishlist.tsx'))
@@ -65,7 +64,6 @@ const FeaturesWithOwnLayout: string[] = [
   ServicesEnums.RequestSupport,
   ServicesEnums.RequestVisioStencils,
   ServicesEnums.RequestDeviceModels,
-  ServicesEnums.MyRequests,
   ServicesEnums.DownloadNetZoom,
 
   FaqEnums.FAQ,
@@ -77,14 +75,14 @@ const FeaturesWithOwnLayout: string[] = [
 ];
 
 const getAuthToken = async (): Promise<string> => {
-    const { auth } = getFirebaseServices();
-    const user = auth.currentUser;
+  const { auth } = getFirebaseServices();
+  const user = auth.currentUser;
 
-    if (!user) {
-        throw new Error('No authenticated user');
-    }
+  if (!user) {
+    throw new Error('No authenticated user');
+  }
 
-    return user.getIdToken();
+  return user.getIdToken();
 };
 
 /* Renders feature modules dynamically based on featureId.
@@ -154,14 +152,6 @@ function FeatureRenderContainer(featureRenderContainerProps: IFeatureRenderConta
 
 
 
-     case ServicesEnums.MyRequests:
-      return (
-        <ErrorBoundary>
-          <Suspense fallback={<Loader />}>
-            <TicketExplorerContainer uniqueName={'request-support'} headerText={featureContainerProps.headerText ?? "Service Request"} />
-          </Suspense>
-        </ErrorBoundary>
-      );
 
     case ServicesEnums.RequestSupport:
       return (

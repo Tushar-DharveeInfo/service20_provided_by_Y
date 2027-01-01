@@ -3,18 +3,13 @@
  * Imports only icons needed for Labels in features.json (+ small shared/fallback set).
  */
 
-import { getfeaturesData } from "../../context/contextandprovider/MainApp";
-
 import {
     // Fallback / shared
     N,
-    Setting24x24,
-    More24x24,
     Info24x24,
     F24x24,
     R24x24,
     ThreeD24x24,
-    EntityvsTable24x24,
 
     // features.json Labels that have matching libicon exports
     Signout24x24,
@@ -30,10 +25,8 @@ import {
     Visio,
     Other24x24,
     Services24x24,
-    RequestSupport24x24,
     RequestVisioStencils24x24,
     RequestDeviceModels24x24,
-    MyRequests24x24,
     Download24x24,
     DownloadVisioStencils24x24,
     FAQ24x24,
@@ -123,25 +116,23 @@ const featureIconMap: IconMap = {
     Theme24x24,
     ContactUs24x24,
     Profile24x24,
+    MyActivities24x24,
     MyProfile24x24,
     MySubscriptions24x24,
     Buy24x24,
     Purchase24x24,
     Eula24x24,
-    MyActivities24x24,
-    Manufacturer24x24,
-    // Label lookups keep VisioStencils24x24 / NetZoom24x24 / NZIcon24x24 keys.
     VisioStencils24x24: Visio,
     Visio,
     NetZoom24x24: N,
     NZIcon24x24: N,
+    Manufacturer24x24,
+    // Label lookups keep VisioStencils24x24 / NetZoom24x24 / NZIcon24x24 keys.
     N,
     Other24x24,
     Services24x24,
-    RequestSupport24x24,
     RequestVisioStencils24x24,
     RequestDeviceModels24x24,
-    MyRequests24x24,
     Download24x24,
     DownloadVisioStencils24x24,
     DownloadNetZoom24x24,
@@ -218,13 +209,10 @@ const featureIconMap: IconMap = {
 
 /** Shared icons used by tree/submenu aliases and Settings. */
 const sharedIconMap: IconMap = {
-    Setting24x24,
-    More24x24,
     Info24x24,
     F24x24,
     R24x24,
     ThreeD24x24,
-    EntityvsTable24x24,
 };
 
 const rawIconMap: IconMap = {
@@ -283,4 +271,4 @@ const FnResolveIcons = (options?: ResolverOptions) => {
 };
 
 
-export { FnResolveIcons, N, Setting24x24, toFeatureIconKey };
+export { FnResolveIcons, N, toFeatureIconKey };

@@ -237,6 +237,20 @@ const TicketCard: React.FC<ITicketCardProps> = ({
         });
     }
 
+    if (ticket.tickettype && String(ticket.tickettype).trim()) {
+        fields.push({
+            Name: 'Ticket Type',
+            Value: String(ticket.tickettype).trim(),
+        });
+    }
+
+    if (ticket.moreinfo && String(ticket.moreinfo).trim()) {
+        fields.push({
+            Name: 'More Info',
+            Value: String(ticket.moreinfo).trim(),
+        });
+    }
+
     return (
         <CardLayout
             uniqueName={uniqueName}

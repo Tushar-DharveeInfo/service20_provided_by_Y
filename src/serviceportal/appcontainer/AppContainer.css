@@ -66,3 +66,17 @@
 .nz-action-list-menu.nz-action-list-menu-closed .nz-menu-search {
     opacity: 0;
 }
+
+/* Visually demote selected child feature (not parent menus) while a top-bar AppQA view is active */
+.nz-ui-container:has(.nz-title-container .nz-selected) .nz-action-list-menu .nz-nav-li-button.nz-nav-sub-menu.MuiListItemButton-root.Mui-selected,
+.nz-ui-container:has(.nz-title-container .nz-selected) .nz-action-list-menu .nz-nav-li-button.nz-nav-sub-menu.Mui-selected {
+    background-color: color-mix(in srgb, var(--selection) 25%, transparent) !important;
+    color: var(--textsecondary) !important;
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--textsecondary) 45%, transparent);
+}
+
+.nz-ui-container:has(.nz-title-container .nz-selected) .nz-action-list-menu .nz-nav-li-button.nz-nav-sub-menu.MuiListItemButton-root.Mui-selected:hover,
+.nz-ui-container:has(.nz-title-container .nz-selected) .nz-action-list-menu .nz-nav-li-button.nz-nav-sub-menu.Mui-selected:hover {
+    background-color: var(--hover) !important;
+    color: var(--textprimary) !important;
+}

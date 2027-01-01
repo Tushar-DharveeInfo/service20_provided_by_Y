@@ -95,7 +95,6 @@
     "DefaultQA": "",
     "Alias": ""
   },
-
   {
     "Secured": "1",
     "EntityName": "Feature",
@@ -107,18 +106,6 @@
     "SortOrder": "150",
     "DefaultQA": "",
     "Alias": ""
-  },
-  {
-    "Secured": "1",
-    "EntityName": "Feature",
-    "MenuID": "150",
-    "Feature": "152",
-    "NodeType": "",
-    "Label": "My Tickets",
-    "Tooltip": "My Tickets",
-    "SortOrder": "1",
-    "DefaultQA": "",
-    "Alias": "MyRequests"
   },
   {
     "Secured": "1",

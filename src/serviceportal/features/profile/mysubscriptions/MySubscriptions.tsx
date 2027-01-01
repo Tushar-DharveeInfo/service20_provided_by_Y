@@ -6,10 +6,7 @@ import { FnFormatTicketDateOnly } from '../../../shared/allcommon/tree/FnFormatT
 import { useMainAppContext } from '../../../shared/context/hooks/MainAppHooks.ts'
 import { useStatusBarContext } from '../../../shared/context/hooks/StatusBarHooks.ts'
 import { ISubsDoc, IVssDownloadDoc, useSubs, useSubDownloads, useActivities } from '@n20a/libfsdb'
-import { Dialog, DialogContent } from '@mui/material'
-import { Close24x24, Plus } from '@n20a/libicon'
 import { YesNoFormContainer } from '../../../shared/basic/yesnoformcontainer/YesNoFormContainer.tsx'
-import { EditTextControl } from '@n20a/libform'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
 import { BasicGrid } from '../../../shared/tablegrid/BasicGrid'
 import type { IBasicGridColDef } from '../../../shared/allinterface/tablegrid/IBasicGrid'
@@ -216,11 +213,6 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
     const bid = String(authSession?.bid ?? '').trim();
     const cid = String(authSession?.cid ?? '').trim();
 
-    const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
-    const [enteredSubsid, setEnteredSubsid] = useState<string>('');
-    const [foundSub, setFoundSub] = useState<ISubDoc | null>(null);
-    const [isSaving, setIsSaving] = useState<boolean>(false);
-    const [isSearching, setIsSearching] = useState<boolean>(false);
     const [promptMessage, setPromptMessage] = useState<string>('');
     const [isPromptOpen, setIsPromptOpen] = useState<boolean>(false);
     const [deleteSubTarget, setDeleteSubTarget] = useState<ISubDoc | null>(null);
@@ -367,10 +359,7 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
     }, [effectiveDownloads, selectedLicenseId, mainAppContext.appDateFormat]);
 
     // SMDB hook from @n20a/libfsdb to manage subscriptions for current user
-    const { subs, loading, error, getSubs, createSub, updateSub, deleteSub } = useSubs(bid);
-
-    // SMDB hook instance to query all subscriptions for the business
-    const { subs: allBusinessSubs, getSubs: getAllBusinessSubs } = useSubs(bid);
+    const { subs, loading, error, getSubs, deleteSub } = useSubs(bid);
 
     // SMDB hook to manage user activities and logging
     const { createActivity } = useActivities(bid);
@@ -414,160 +403,6 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
         }
         return [];
     }, [subs]);
-
-    const isSubValidated = Boolean(
-        foundSub &&
-        enteredSubsid.trim() &&
-        foundSub.subsid?.trim().toLowerCase() === enteredSubsid.trim().toLowerCase()
-    );
-
-    const handleFindSub = async (targetSubsid?: string): Promise<ISubDoc | null> => {
-        const query = (targetSubsid ?? enteredSubsid).trim();
-        if (!query) {
-            setPromptMessage("Please enter a Subscription ID.");
-            setIsPromptOpen(true);
-            return null;
-        }
-
-        try {
-            setIsSearching(true);
-            statusBarContext?.setIsLoading?.(true);
-            statusBarContext?.setLoadingLabel?.('Searching subscription...');
-            let pool = allBusinessSubs;
-            if (!pool || pool.length === 0) {
-                const fetched = await getAllBusinessSubs();
-                if (Array.isArray(fetched)) {
-                    pool = fetched;
-                }
-            }
-
-            const matching = pool?.find((item: any) =>
-                String(item.subsid ?? item.id ?? item._NZLicenseKey ?? '').trim().toLowerCase() === query.toLowerCase()
-            );
-
-            if (!matching) {
-                setPromptMessage("Subscription is not recognized! try again.");
-                setIsPromptOpen(true);
-                setFoundSub(null);
-                return null;
-            }
-
-            const matchingRecord = matching as ISubDoc;
-            const matchedSubDoc: ISubDoc = {
-                bid: String(matchingRecord.bid || bid || ''),
-                cid: String(matchingRecord.cid || cid || ''),
-                orderid: String(matchingRecord.orderid || ''),
-                monitorupdated: String(matchingRecord.monitorupdated || ''),
-                monitor: Boolean(matchingRecord.monitor),
-                buyer: String(matchingRecord.buyer || ''),
-                subsid: String(matchingRecord.subsid || query),
-                subscription: String(matchingRecord.subscription || matchingRecord.subsid || query),
-                product: String(matchingRecord.product || matchingRecord.ProductName || ''),
-                status: String(matchingRecord.status || 'active'),
-                statusupdatedby: String(matchingRecord.statusupdatedby || cid || 'User'),
-                statusreason: String(matchingRecord.statusreason || ''),
-                startdate: String(matchingRecord.startdate || matchingRecord.datecreated || ''),
-                enddate: String(matchingRecord.enddate || ''),
-                datecreated: String(matchingRecord.datecreated || ''),
-                productkey: ''
-            };
-
-            setFoundSub(matchedSubDoc);
-            setEnteredSubsid(matchedSubDoc.subsid);
-            return matchedSubDoc;
-        } catch (err) {
-            console.error("MySubscriptions: error searching subscription", err);
-            setPromptMessage("Subscription is not recognized! try again.");
-            setIsPromptOpen(true);
-            setFoundSub(null);
-            return null;
-        } finally {
-            setIsSearching(false);
-            statusBarContext?.setIsLoading?.(false);
-            statusBarContext?.setLoadingLabel?.('');
-        }
-    };
-
-    const handleSaveSubscription = async () => {
-        const query = enteredSubsid.trim();
-        if (!query) {
-            setPromptMessage("Please enter a Subscription ID.");
-            setIsPromptOpen(true);
-            return;
-        }
-
-        let subRecord = foundSub;
-        if (!subRecord || subRecord.subsid?.toLowerCase() !== query.toLowerCase()) {
-            subRecord = await handleFindSub(query);
-            if (!subRecord) {
-                return;
-            }
-        }
-
-        try {
-            setIsSaving(true);
-            statusBarContext?.setIsLoading?.(true);
-            statusBarContext?.setLoadingLabel?.('Adding subscription...');
-
-            const now = new Date().toISOString();
-            const subDataToSave: ISubDoc = {
-                ...subRecord,
-                bid: bid,
-                cid: cid,
-                subsid: subRecord.subsid || query,
-                statusupdatedby: cid || subRecord.statusupdatedby || 'User',
-                monitorupdated: now,
-            };
-
-            const result = await updateSub(String(subDataToSave.subsid), subDataToSave as any);
-            if (!result || result.success === false) {
-                await createSub(subDataToSave as any);
-            }
-
-            const logMessage = `${cid || 'User'} of ${bid} added subscription ${subDataToSave.subsid} successfully.`;
-            try {
-                if (mainAppContext.createActivityLog) {
-                    await mainAppContext.createActivityLog(logMessage);
-                }
-            } catch (logErr) {
-                console.error("MySubscriptions: mainAppContext.createActivityLog failed", logErr);
-            }
-
-            try {
-                if (bid) {
-                    await createActivity({
-                        bid,
-                        cid: cid || 'User',
-                        activityid: `activity_${cid || 'User'}_${Date.now()}`,
-                        message: logMessage,
-                        monitorupdated: now,
-                        monitor: false,
-                        datecreated: now,
-                    });
-                }
-            } catch (directLogErr) {
-                console.error("MySubscriptions: direct createActivity failed", directLogErr);
-            }
-
-            setPromptMessage("Subscription added successfully.");
-            setIsPromptOpen(true);
-            setIsAddModalOpen(false);
-            setEnteredSubsid('');
-            setFoundSub(null);
-
-            // Re-fetch user's subscriptions
-            lastFetchedSubsKeyRef.current = '';
-            await getSubs(cid ? [{ field: 'cid', op: '==' as const, value: cid }] : undefined);
-        } catch (err: any) {
-            console.error("MySubscriptions: failed to save subscription", err);
-            setPromptMessage(`Failed to save subscription: ${err?.message || 'Unknown error'}`);
-            setIsPromptOpen(true);
-        } finally {
-            setIsSaving(false);
-            statusBarContext?.setIsLoading?.(false);
-            statusBarContext?.setLoadingLabel?.('');
-        }
-    };
 
     const handleDeleteClick = (sub: ISubDoc) => {
         setDeleteSubTarget(sub);
@@ -699,25 +534,6 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                     uniqueName={`${mySubscriptionsProps.uniqueName}-header`}
                     label={mySubscriptionsProps.headerText ?? "My Subscriptions"}
                     fontWeight='bold' />
-                <button
-                    type="button"
-                    className="nz-add-subscription-icon-btn"
-                    title="Add Subscription"
-                    aria-label="Add Subscription"
-                    onClick={() => {
-                        setEnteredSubsid('');
-                        setFoundSub(null);
-                        setIsAddModalOpen(true);
-                        statusBarContext?.setIsLoading?.(true);
-                        statusBarContext?.setLoadingLabel?.('Loading business subscriptions...');
-                        void getAllBusinessSubs().finally(() => {
-                            statusBarContext?.setIsLoading?.(false);
-                            statusBarContext?.setLoadingLabel?.('');
-                        });
-                    }}
-                >
-                    <Plus size={18} />
-                </button>
             </div>
             <div className='nz-my-subscriptions-body'>
                 {showRightPane ? (
@@ -765,166 +581,6 @@ const MySubscriptions = (mySubscriptionsProps: IMySubscriptions) => {
                     subscriptionsListContent
                 )}
             </div>
-
-            {/* Add Subscription Modal */}
-            <Dialog
-                open={isAddModalOpen}
-                className="nz-delete-row-dialog"
-                maxWidth="md"
-                fullWidth={true}
-                onClose={() => setIsAddModalOpen(false)}
-            >
-                <div className="nz-sub-header" style={{ display: 'flex', justifyContent: 'space-between', padding: '0 16px', alignItems: 'center' }}>
-                    <Label uniqueName="add-sub-modal-title" label="Add Subscription" fontWeight="600" />
-                    <div
-                        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '4px' }}
-                        onClick={() => setIsAddModalOpen(false)}
-                    >
-                        <Close24x24 size={18} fill="none" strokeWidth={1.5} />
-                    </div>
-                </div>
-                <DialogContent style={{ padding: '16px 20px', maxHeight: '70vh', overflowY: 'auto' }}>
-                    <div
-                        className="nz-add-sub-fields"
-                        style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                e.preventDefault();
-                                const input = (e.currentTarget.querySelector('#subsid') || e.currentTarget.querySelector('input')) as HTMLInputElement;
-                                const val = (input?.value ?? enteredSubsid).trim();
-                                if (val) {
-                                    void handleFindSub(val);
-                                }
-                            }
-                        }}
-                    >
-                        {/* subsid with focus out (onBlur) lookup */}
-                        <div
-                            onInput={(e) => {
-                                const input = e.currentTarget.querySelector('input');
-                                const val = (input?.value ?? '').trim();
-                                if (foundSub && (!val || foundSub.subsid?.trim().toLowerCase() !== val.toLowerCase())) {
-                                    setFoundSub(null);
-                                }
-                            }}
-                            onBlur={(e) => {
-                                const related = e.relatedTarget as HTMLElement | null;
-                                if (related && (related.closest('.nz-dialog-footer') || related.closest('.nz-sub-header'))) {
-                                    return;
-                                }
-                                const input = e.currentTarget.querySelector('input');
-                                const val = (input?.value ?? enteredSubsid).trim();
-                                if (val && (!foundSub || foundSub.subsid?.toLowerCase() !== val.toLowerCase())) {
-                                    void handleFindSub(val);
-                                }
-                            }}
-                        >
-                            <EditTextControl
-                                id="subsid"
-                                name="subsid"
-                                label="Subscription ID (subsid) *"
-                                value={enteredSubsid}
-                                placeholder="Enter Subscription ID..."
-                                onChange={(val) => {
-                                    setEnteredSubsid(val);
-                                    const trimmed = val.trim();
-                                    if (trimmed && (!foundSub || foundSub.subsid?.toLowerCase() !== trimmed.toLowerCase())) {
-                                        void handleFindSub(trimmed);
-                                    } else if (!trimmed) {
-                                        setFoundSub(null);
-                                    }
-                                }}
-                            />
-                        </div>
-
-                        {/* Read-only controls from ISubDoc */}
-                        <EditTextControl
-                            id="product"
-                            name="product"
-                            label="Product"
-                            value={foundSub?.product ?? ''}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                        <EditTextControl
-                            id="orderid"
-                            name="orderid"
-                            label="Order ID"
-                            value={foundSub?.orderid ?? ''}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                        <EditTextControl
-                            id="buyer"
-                            name="buyer"
-                            label="Buyer"
-                            value={foundSub?.buyer ?? ''}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                        <EditTextControl
-                            id="startdate"
-                            name="startdate"
-                            label="Start Date"
-                            value={foundSub?.startdate ? formatSubDate(foundSub.startdate, mainAppContext.appDateFormat) : ''}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                        <EditTextControl
-                            id="enddate"
-                            name="enddate"
-                            label="End Date"
-                            value={foundSub?.enddate ? formatSubDate(foundSub.enddate, mainAppContext.appDateFormat) : ''}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                        <EditTextControl
-                            id="bid"
-                            name="bid"
-                            label="Business ID (bid)"
-                            value={foundSub?.bid || bid}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                        <EditTextControl
-                            id="cid"
-                            name="cid"
-                            label="Contact ID (cid)"
-                            value={foundSub?.cid || cid}
-                            disabled={true}
-                            readOnly={true}
-                        />
-                    </div>
-                </DialogContent>
-                <div className="nz-dialog-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', padding: '10px 16px', borderTop: '1px solid var(--borderandscrollbar, #e0e0e0)' }}>
-                    <button
-                        type="button"
-                        onClick={() => setIsAddModalOpen(false)}
-                        style={{
-                            padding: '4px 14px',
-                            borderRadius: '4px',
-                            border: '1px solid var(--borderandscrollbar, #ccc)',
-                            background: 'var(--bgfeaturepane1, #fff)',
-                            color: 'var(--textprimary, #333)',
-                            cursor: 'pointer',
-                            fontSize: '13px',
-                            fontWeight: 500,
-                            height: '30px'
-                        }}
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        className="nz-add-subscription-btn"
-                        onClick={() => void handleSaveSubscription()}
-                        disabled={!isSubValidated || isSaving || isSearching}
-                        style={{ height: '30px', padding: '0 16px' }}
-                    >
-                        {isSaving ? 'Saving...' : 'Add Subscription'}
-                    </button>
-                </div>
-            </Dialog>
 
             {/* Prompt Dialog */}
             <YesNoFormContainer

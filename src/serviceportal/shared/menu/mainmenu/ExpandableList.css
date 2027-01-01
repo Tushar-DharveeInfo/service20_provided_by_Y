@@ -1,3 +1,10 @@
+.nz-nav-i-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 .nz-nav-i-arrow.closed {
   transform: rotate(180deg);
   /* Arrow pointing down */
@@ -206,5 +213,22 @@
 }
 
 .nz-nav-li-button-selected {
-  background-color: var(--bgexplorer) !important;
+  background-color: color-mix(in srgb, var(--selection) 55%, transparent) !important;
+}
+
+/* When a main menu item is selected/opened, style it as a subtle section header distinct from the active submenu */
+.nz-nav-link .nz-nav-li-menu.Mui-selected,
+.nz-nav-link .nz-nav-li-menu.nz-nav-li-button-selected,
+.nz-nav-li-button.nz-nav-li-menu.Mui-selected,
+.nz-nav-li-button.nz-nav-li-menu.nz-nav-li-button-selected {
+  background-color: color-mix(in srgb, var(--selection) 55%, transparent) !important;
+  color: var(--textprimary);
+  font-weight: 600;
+}
+
+.nz-nav-link .nz-nav-li-menu.Mui-selected:hover,
+.nz-nav-link .nz-nav-li-menu.nz-nav-li-button-selected:hover,
+.nz-nav-li-button.nz-nav-li-menu.Mui-selected:hover,
+.nz-nav-li-button.nz-nav-li-menu.nz-nav-li-button-selected:hover {
+  background-color: var(--hover) !important;
 }
